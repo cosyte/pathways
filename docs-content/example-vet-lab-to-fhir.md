@@ -194,7 +194,7 @@ destinations:
 
 ### channels/vet-results-to-fhir/transform.ts
 
-```ts runnable title="channels/vet-results-to-fhir/transform.ts"
+```ts title="channels/vet-results-to-fhir/transform.ts" no-run it imports @cosyte/transform, which the example's package.json installs; test/examples.test.ts runs it
 // Turns each veterinary lab result (ORU^R01) into a FHIR R4 message Bundle with @cosyte/transform,
 // keeping the animal's species and breed, and filters every other message out. A result fails
 // unless it has one header, one patient, no patient or visit segment after its first order, a
