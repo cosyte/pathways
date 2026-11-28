@@ -1,7 +1,9 @@
 # The Pathways image: the `pathways` command on Google's distroless Node 24 image, which has no shell
 # and no package manager (the fewest packages to patch) and has glibc for the native SQLite driver.
 # It carries every database driver, so one image stores messages in SQLite (the default), PostgreSQL
-# (pg), MySQL or MariaDB (mysql2), or SQL Server (tedious and tarn), as pathways.yaml's storage says.
+# (pg), MySQL or MariaDB (mysql2), or SQL Server (tedious and tarn), as pathways.yaml's storage says,
+# and the clients for SFTP (ssh2), Amazon S3 and Azure Blob Storage, so its file connectors reach
+# each of them.
 # It runs as the distroless `nonroot` user (uid 65532). Mount a project folder at /project:
 #
 #   docker build --tag pathways .
@@ -10,10 +12,10 @@
 #   docker run --rm --volume "$PWD:/project" pathways start --once
 #
 # `docker stop` sends SIGTERM (STOPSIGNAL says so outright): the engine turns not ready, closes its
-# sources, and exits 0. The image has no shell or curl, so its HEALTHCHECK runs `pathways probe`,
-# which asks the probe listener of pathways.yaml's `probes` block for /livez. Without that block the
-# check fails and Docker reports the container unhealthy; add the block, or run with
-# --no-healthcheck.
+# sources, and exits 0. The image has no shell or curl, so its HEALTHCHECK runs
+# `pathways probe --if-configured`, which asks the probe listener of pathways.yaml's `probes` block
+# for /livez. Without that block the check passes without asking anything; add the block for a
+# check that reads the engine's state.
 #
 # The `debug` target is the same image on distroless's debug variant, which adds busybox's shell for
 # troubleshooting. Do not run it in production:
@@ -25,10 +27,11 @@
 # above it. To move one, look up the tag's current index digest and change the two together.
 #
 # .github/workflows/docker.yml builds this and runs it against a starter project made by
-# `pathways init`, on SQLite and on PostgreSQL, MySQL and SQL Server. Each release builds it for
-# linux/amd64 and linux/arm64 and publishes it to ghcr.io/cosyte/pathways (release.yml), signed and
-# with an SBOM and provenance. The image stays lean: the four database drivers and nothing else. A
-# project's own image adds extension and cloud packages on top of it (templates/starter/Dockerfile).
+# `pathways init`, on SQLite and on PostgreSQL, MySQL, MariaDB and SQL Server. Each release builds it
+# for linux/amd64 and linux/arm64 and publishes it to ghcr.io/cosyte/pathways (release.yml), signed
+# and with an SBOM and provenance. The image stays lean: the optional peer dependencies package.json
+# names (the database drivers and the SFTP, S3 and Azure Blob clients) and nothing else. A project's
+# own image adds extension and cloud packages on top of it (templates/starter/Dockerfile).
 #
 # A multi-platform build runs the toolchain stages below on the builder's own platform, since what
 # they make (the bundled JavaScript, the pure JavaScript drivers) is the same on every platform. Only
@@ -70,8 +73,8 @@ RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 # confirm that a binary is there. The other scripts are esbuild's, which pnpm already skips here,
 # and this package's own `prepare`, which installs git hooks.
 #
-# The database server drivers and the SFTP client (ssh2) are optional peer dependencies, which a
-# production install leaves out. scripts/copy-drivers.ts copies each one package.json's
+# The database server drivers and the SFTP, S3 and Azure Blob clients are optional peer
+# dependencies, which a production install leaves out. scripts/copy-drivers.ts copies each one package.json's
 # peerDependencies names, with every package it loads, from this full install into /drivers, at the
 # versions the lockfile pins. They are pure JavaScript (ssh2's optional native add-ons are never
 # installed or built, as pnpm-workspace.yaml says), so the copy made on the builder's platform loads

@@ -7721,7 +7721,8 @@ A channel's message format, and so what its transform receives:
 - `ccda`: a C-CDA document, parsed with `@cosyte/ccda`;
 - `json`: any JSON, as `JSON.parse` reads it;
 - `text`: the body as a string, unparsed;
-- `csv`: delimited or fixed-width lines, as a table of rows.
+- `csv`: delimited or fixed-width lines, as a table of rows;
+- `xml`: an XML document, parsed.
 
 #### Example
 
@@ -8902,7 +8903,7 @@ The code a transform fails with when `ctx.route` names no channel with a `channe
 
 ### VERSION
 
-> `const` **VERSION**: `"0.0.5"` = `"0.0.5"`
+> `const` **VERSION**: `string` = `"0.0.5"`
 
 The version of `@cosyte/pathways`, kept equal to `package.json#version` (a test fails when they
 differ).

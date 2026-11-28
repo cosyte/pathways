@@ -48,7 +48,7 @@ jobs:
       contents: write # create tags / the GitHub release
       id-token: write # npm trusted publishing and provenance
       pull-requests: write # open the "Version Packages" PR
-    uses: cosyte/.github/.github/workflows/release.yml@0be6757a773885cbd5165dbfa0f93772d907b3e8 # workflows-2026-11-10-0be6757a7738
+    uses: cosyte/.github/.github/workflows/release.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     with:
       package-name: "@cosyte/pathways"
       # Every dependency is on npm, so nothing is excused: the same empty allowance ci.yml gives the
@@ -58,6 +58,11 @@ jobs:
       # `engine-strict=true` in .npmrc). Without it the `version` job runs on 22, where pnpm refuses
       # to install this package.
       node-version: "24"
+      # Before the publish, on the version commit: the packed tarball installs into a clean folder
+      # and each entry point loads by name, and every docs sample not marked no-run runs against
+      # that tarball alone, with the optional peers installed beside it.
+      run-package-checks: true
+      run-tarball-samples: true
     secrets: inherit
 
   # THE IMAGE. Once a version has its GitHub release (the shared pipeline cuts it after npm serves

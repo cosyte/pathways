@@ -29,7 +29,7 @@ const hex = (text: string): Buffer => Buffer.from(text, "hex");
 const text = (value: string): Buffer => Buffer.from(value, "latin1");
 
 /** A synthetic result line: no real patient, no real identifier. */
-const RESULT = "RESULT|SYNTH-0001|GLUCOSE|5.4";
+const RESULT = "RESULT|SYN-0001|GLUCOSE|5.4";
 
 /** One connection a {@link Peer} took: what it read, and whether the sender closed its side. */
 interface Taken {
@@ -157,7 +157,7 @@ const FRAMINGS: readonly { readonly name: string; readonly framing: Framing }[] 
 
 describe.each(FRAMINGS)("TcpDestination with $name framing, over real sockets", ({ framing }) => {
   it("sends one frame and reads one framed reply that comes in pieces, for the check", async () => {
-    const reply = encodeFrame(framing, text("ACK|SYNTH-0001"));
+    const reply = encodeFrame(framing, text("ACK|SYN-0001"));
     const receiver = await peer(
       replyOnce(framing, (taken) => {
         void (async () => {
@@ -179,7 +179,7 @@ describe.each(FRAMINGS)("TcpDestination with $name framing, over real sockets", 
     }).deliver(message());
     expect(receiver.taken).toHaveLength(1);
     expect(receiver.taken[0]?.read).toEqual(encodeFrame(framing, text(RESULT)));
-    expect(checked).toEqual([{ body: text("ACK|SYNTH-0001"), messageId: 7, seq: 1 }]);
+    expect(checked).toEqual([{ body: text("ACK|SYN-0001"), messageId: 7, seq: 1 }]);
   });
 
   it("without expectReply, is delivered once the frame is written", async () => {
@@ -190,7 +190,7 @@ describe.each(FRAMINGS)("TcpDestination with $name framing, over real sockets", 
   });
 
   it("retries a reply past maxMessageSize", async () => {
-    const reply = encodeFrame(framing, text("ACK|SYNTH-0001-TOO-LONG"));
+    const reply = encodeFrame(framing, text("ACK|SYN-0001-TOO-LONG"));
     const receiver = await peer(
       replyOnce(framing, (taken) => {
         taken.socket.write(reply);

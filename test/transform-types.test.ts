@@ -33,7 +33,7 @@ async function run<In, Out>(
 
 // --- The transforms, written as a user would write them in transform.ts ---------------------------
 
-/** The plan's own example, unchanged: `Transform` still means HL7 v2. */
+/** A plain HL7 v2 route, unchanged: `Transform` still means HL7 v2. */
 const routeA01 = ((msg) => {
   if (!msg.is("ADT^A01")) return null;
   msg.setField("MSH.5", "LAB");

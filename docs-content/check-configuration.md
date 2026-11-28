@@ -63,7 +63,8 @@ can state:
 - a master key names exactly one of `env` and `file`;
 - an endpoint runs TLS unless it says `plaintext: true`, and never both; an `http://` URL needs
   `plaintext: true`, and an `https://` one refuses it;
-- a channel with an MLLP source or destination has the format `hl7v2`.
+- a channel with an MLLP source or destination, or an HTTP source that answers with an HL7 ACK
+  (`response: ack`), has the format `hl7v2`.
 
 A schema checks a subset of what `pathways start` checks: whatever `start` accepts, the schema
 accepts. These are left to `pathways validate` and `start`:

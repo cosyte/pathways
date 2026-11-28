@@ -1,30 +1,23 @@
-# INSTALL HARDENING, SHIPPED BY THE SCAFFOLD SO A NEW REPO IS NOT BORN IN DRIFT.
+# Install hardening: a floor on how new a third-party release may be, and a refusal of a release
+# whose trust evidence is weaker than an earlier one's.
 #
-# drift-manifest.json's `installHardening` group requires both of these of every @cosyte/* package
-# repo, so a repo generated without them would report drift on the day it was created. They are here
-# rather than in .npmrc because pnpm's documented examples put them in this file, and .npmrc is not
-# among the routes pnpm names for configuring them explicitly.
+# This repository is not a workspace, and the absence of a `packages:` key is deliberate: at pnpm 10
+# this file is the settings file as well as the workspace manifest, so a single-package repository
+# uses it for settings and declares no members.
 #
-# THIS REPOSITORY IS NOT A WORKSPACE, and the absence of a `packages:` key is deliberate: at pnpm 10
-# this file is the settings file, not only the workspace manifest, so a single-package repo uses it
-# for settings and declares no members.
-#
-# Both controls ship SWITCHED OFF at pnpm 10 (the cooldown defaults to 0 before v11, the trust
-# policy to `off`), so deleting either line does not fall back to a weaker setting: it turns the
-# control off. `pnpm --dir ../config run drift` grades this file and says which value it wanted.
-#
-# THEY ALSO NEED A pnpm THAT KNOWS THEM. `minimumReleaseAge` arrived in pnpm 10.16.0 and
-# `trustPolicy` in 10.21.0, and an older pnpm ignores both keys silently, which is a settings file
-# that decorates rather than defends. That is why this template's `packageManager` pins the same
-# 10.34.5 the toolchain root pins rather than the bare 10.0.0 it used to carry.
+# Both controls are off at pnpm 10 unless set here (the age floor defaults to 0 before v11, the trust
+# policy to `off`), so deleting either line turns the control off rather than weakening it. Both also
+# need a pnpm that knows them: `minimumReleaseAge` arrived in pnpm 10.16.0 and `trustPolicy` in
+# 10.21.0, and an older pnpm ignores both keys silently. `packageManager` pins 10.34.5 for that reason.
 
 # 1440 minutes = 24 hours. pnpm's own rationale: "Since malware is usually detected quickly,
 # delaying updates by 24 hours will most likely prevent you from installing a bad version"
 # (https://pnpm.io/supply-chain-security).
-# @cosyte is exempt by operator decision; every third-party package keeps the floor.
+# Our own @cosyte packages are exempt, so a toolchain fix installs the day it is published; every
+# third-party package keeps the floor.
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
-  # reason: first-party @cosyte package, exempt from the floor by operator decision
+  # reason: our own packages, published from our own release workflow
   - "@cosyte/*"
 
 # Fail the install when a package's trust evidence is weaker than that of an earlier-published

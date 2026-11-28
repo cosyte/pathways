@@ -1,4 +1,4 @@
-import { readdir, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import { EXIT, run } from "../src/cli.js";
 import { OPENMETRICS_CONTENT_TYPE } from "../src/engine/metrics.js";
 import { generateKey } from "../src/encryption/keys.js";
 import { VERSION } from "../src/index.js";
+import { AUDIT_ACTIONS } from "../src/storage/store.js";
 import {
   ADT_A01,
   captureLogger,
@@ -85,6 +86,24 @@ describe("pathways command", () => {
       expect(result.err).toBe("");
     },
   );
+
+  // `--action` takes every action the audit log records, so the help and the command reference
+  // name each one: an action missing from either is one an operator cannot find to filter on.
+  it("names every audit action in the help and in the command reference", async () => {
+    const flat = (text: string): string => text.replace(/\s+/g, " ");
+    const help = /--action <name> (.*?) --message/.exec(flat((await runCli(["--help"])).out))?.[1];
+    const reference = /`--action` takes (.*?);/.exec(
+      flat(await readFile("docs-content/command-reference.md", "utf8")),
+    )?.[1];
+    const named = (list: string | undefined): string[] =>
+      (list ?? "").replace(/^audit: only this action: /, "").split(/,? (?:or )?|, /);
+    expect(named(help).sort()).toEqual([...AUDIT_ACTIONS].sort());
+    expect(
+      named(reference)
+        .map((name) => name.replaceAll("`", ""))
+        .sort(),
+    ).toEqual([...AUDIT_ACTIONS].sort());
+  });
 
   it("refuses an unknown option without repeating it", async () => {
     const result = await runCli(["--SYNTHETIC-SECRET-FLAG"]);

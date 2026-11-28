@@ -7,7 +7,7 @@ name: Public-surface gate
 #
 # The installing form of the shared gate, because the command lives in node_modules. It runs on
 # Node 24, our floor: on its default of 22, pnpm refuses the install, because engines.node starts at
-# 24 with engine-strict. The job id stays `no-internal-refs`, so the required context is still
+# 24 with engine-strict. The job id stays `no-internal-refs`, so its context is still
 # `no-internal-refs / public-surface`.
 
 on:
@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   no-internal-refs:
-    uses: cosyte/.github/.github/workflows/gate-no-internal-refs-install.yml@402d4e1568e7078f69af42908ab1559ec44e1682 # workflows-2026-11-09-402d4e1568e7
+    uses: cosyte/.github/.github/workflows/gate-no-internal-refs-install.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     with:
       node-version: "24"
     permissions:

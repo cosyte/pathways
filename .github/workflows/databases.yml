@@ -16,8 +16,8 @@ name: Databases
 #
 # Its context is `databases`: the last job, which passes only when every server's job passed. It is
 # its own workflow, outside ci.yml's shared `ci` job, so it never changes the contexts that job
-# reports. Never rename that job: the ruleset names it. The servers' jobs report as
-# `databases (<server>)`, which no ruleset names.
+# reports. Never rename that job. The servers' jobs report as `databases (<server>)`: a ruleset
+# names the last job, which stands for all of them.
 #
 # Each image is pinned by digest, with its tag and version in the comment above it. To move one,
 # look up the tag's current digest and change the two together. The SQL Server image is published
@@ -84,7 +84,7 @@ jobs:
             image: mcr.microsoft.com/mssql/server@sha256:cf8f0ab2ebe61feec2eed2629061a07d247f791c2a8ddda74a4ac9f06a291718
             ports: "1433:1433"
             options: >-
-              --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Pathways-CI-0000 -Q 'SELECT 1' -b -o /dev/null"
+              --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Pathways-Test-0000 -Q 'SELECT 1' -b -o /dev/null"
               --health-interval 10s
               --health-timeout 10s
               --health-retries 30
@@ -93,11 +93,11 @@ jobs:
       server:
         image: ${{ matrix.image }}
         env:
-          POSTGRES_PASSWORD: Pathways-CI-0000
-          MYSQL_ROOT_PASSWORD: Pathways-CI-0000
-          MARIADB_ROOT_PASSWORD: Pathways-CI-0000
+          POSTGRES_PASSWORD: Pathways-Test-0000
+          MYSQL_ROOT_PASSWORD: Pathways-Test-0000
+          MARIADB_ROOT_PASSWORD: Pathways-Test-0000
           ACCEPT_EULA: "Y"
-          MSSQL_SA_PASSWORD: Pathways-CI-0000
+          MSSQL_SA_PASSWORD: Pathways-Test-0000
         ports:
           - ${{ matrix.ports }}
         options: ${{ matrix.options }}
@@ -107,10 +107,10 @@ jobs:
       # PATHWAYS_TEST_DATABASES naming the server, a missing URL fails the run instead of skipping
       # that server's suites.
       PATHWAYS_TEST_DATABASES: ${{ matrix.database }}
-      PATHWAYS_TEST_POSTGRES_URL: ${{ matrix.database == 'postgres' && 'postgres://postgres:Pathways-CI-0000@127.0.0.1:5432/postgres' || '' }}
-      PATHWAYS_TEST_MYSQL_URL: ${{ matrix.database == 'mysql' && 'mysql://root:Pathways-CI-0000@127.0.0.1:3306/mysql' || '' }}
-      PATHWAYS_TEST_MARIADB_URL: ${{ matrix.database == 'mariadb' && 'mysql://root:Pathways-CI-0000@127.0.0.1:3307/mysql' || '' }}
-      PATHWAYS_TEST_SQLSERVER_URL: ${{ matrix.database == 'sqlserver' && 'sqlserver://sa:Pathways-CI-0000@127.0.0.1:1433/master' || '' }}
+      PATHWAYS_TEST_POSTGRES_URL: ${{ matrix.database == 'postgres' && 'postgres://postgres:Pathways-Test-0000@127.0.0.1:5432/postgres' || '' }}
+      PATHWAYS_TEST_MYSQL_URL: ${{ matrix.database == 'mysql' && 'mysql://root:Pathways-Test-0000@127.0.0.1:3306/mysql' || '' }}
+      PATHWAYS_TEST_MARIADB_URL: ${{ matrix.database == 'mariadb' && 'mysql://root:Pathways-Test-0000@127.0.0.1:3307/mysql' || '' }}
+      PATHWAYS_TEST_SQLSERVER_URL: ${{ matrix.database == 'sqlserver' && 'sqlserver://sa:Pathways-Test-0000@127.0.0.1:1433/master' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,7 +125,7 @@ jobs:
       - name: Every test on SQLite and ${{ matrix.database }}, under coverage
         run: pnpm test:coverage
 
-  # The context the ruleset requires. It runs after the servers' jobs, whatever they did, and fails
+  # The one context for every server. It runs after the servers' jobs, whatever they did, and fails
   # unless every one of them passed, so a server that failed, was cancelled or was skipped can
   # never let a pull request merge.
   databases:

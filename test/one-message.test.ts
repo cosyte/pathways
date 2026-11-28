@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 import { parseHL7 } from "@cosyte/hl7";
 import fc from "fast-check";
+import { assertProperty } from "@cosyte/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { loadProject } from "../src/config/load.js";
@@ -141,9 +142,13 @@ describe("two messages joined by any bytes", () => {
   });
 
   it("are refused, or read as the first alone, for any run of up to six bytes", () => {
-    fc.assert(fc.property(fc.uint8Array({ minLength: 1, maxLength: 6 }), refusedOrAlone), {
-      numRuns: 2_000,
-    });
+    assertProperty(
+      "are refused, or read as the first alone, for any run of up to six bytes",
+      fc.property(fc.uint8Array({ minLength: 1, maxLength: 6 }), refusedOrAlone),
+      {
+        numRuns: 2_000,
+      },
+    );
   });
 
   it("are refused, or read as the first alone, for runs of the bytes the parser treats apart", () => {
@@ -161,7 +166,8 @@ describe("two messages joined by any bytes", () => {
       0xbb,
       0xbf,
     );
-    fc.assert(
+    assertProperty(
+      "are refused, or read as the first alone, for runs of the bytes the parser treats apart",
       fc.property(fc.array(special, { minLength: 1, maxLength: 8 }), (bytes) =>
         refusedOrAlone(Uint8Array.from(bytes)),
       ),

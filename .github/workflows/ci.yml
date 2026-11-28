@@ -22,9 +22,9 @@ jobs:
   # ESM/CJS smoke in `verify`, plus `prepublish` and `actionlint`.
   #
   # The Node matrix is stated here on purpose, and it is bound to `engines.node` in package.json:
-  # test/package.test.ts fails when they disagree. Each value is a required check
-  # (`ci / verify (24, ubuntu-latest)`, `ci / verify (26, ubuntu-latest)`), so change the ruleset
-  # first when adding a line, and never drop one before removing its context from the ruleset.
+  # test/package.test.ts fails when they disagree. Each value reports a context of its own
+  # (`ci / verify (24, ubuntu-latest)`, `ci / verify (26, ubuntu-latest)`), so never drop a line
+  # before removing its context from the ruleset.
   #
   # The performance standard's two jobs run beside `verify`, never after it, so a pull request waits
   # for the slowest job rather than their sum:
@@ -34,13 +34,12 @@ jobs:
   #   head build, interleaved on one runner. Advisory: it never fails, so never require it.
   # A skipped job satisfies a required check, so require `scaling-gate` only while its input below
   # stays on. `systems` below runs `verify` on Windows and macOS, and `tarball-smoke` installs the
-  # packed package on all three systems. The full reading, the budgets and the profile are in bench-reading.yml. This caller
-  # moved to the 2026-11-10 reference, the first with those two jobs, and release.yml with it, since
-  # test/package.test.ts holds the two to one commit (its release workflow is unchanged between the
-  # two references); the other callers stay where they were. The jobs that reference added beside
-  # these two (bun, deno, coverage-ratchet, mutation) stay off, as their inputs default to.
+  # packed package on all three systems. The full reading, the budgets and the profile are in
+  # bench-reading.yml. Every caller of a shared workflow, in every file here, names one published
+  # reference, and they move together: test/package.test.ts fails when two differ. The shared jobs
+  # this caller leaves out (bun, deno, coverage-ratchet, mutation) stay off, as their inputs default to.
   ci:
-    uses: cosyte/.github/.github/workflows/ci.yml@0be6757a773885cbd5165dbfa0f93772d907b3e8 # workflows-2026-11-10-0be6757a7738
+    uses: cosyte/.github/.github/workflows/ci.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     with:
       run-phi-scan: true
       node-versions: '["24", "26"]'
@@ -63,10 +62,11 @@ jobs:
   # contexts (`systems / actionlint` and the like), as skipped; never require those.
   #
   # Its contexts are `systems / verify (24, windows-latest)` and `systems / verify (24,
-  # macos-latest)`. Never rename this job once the ruleset requires them. On Windows the shared job
+  # macos-latest)`. Never rename this job: a ruleset that names a context nothing reports holds every
+  # pull request. On Windows the shared job
   # checks text files out with LF before the checkout, and .gitattributes says the same.
   systems:
-    uses: cosyte/.github/.github/workflows/ci.yml@0be6757a773885cbd5165dbfa0f93772d907b3e8 # workflows-2026-11-10-0be6757a7738
+    uses: cosyte/.github/.github/workflows/ci.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     with:
       run-phi-scan: true
       node-versions: '["24"]'
@@ -81,7 +81,7 @@ jobs:
   # for that system), then `pathways --version`, `init`, `test` and `start --once` through the
   # installed bin. scripts/tarball-smoke.ts says what each step proves. Its contexts are
   # `tarball-smoke (ubuntu-latest)`, `tarball-smoke (windows-latest)` and
-  # `tarball-smoke (macos-latest)`; never rename the job or drop a system once they are required.
+  # `tarball-smoke (macos-latest)`; never rename the job or drop a system.
   tarball-smoke:
     name: tarball-smoke (${{ matrix.os }})
     strategy:
@@ -122,7 +122,7 @@ jobs:
   # from @cosyte/process. It fails when the committed pages differ from what the TSDoc comments
   # generate (an export changed and `pnpm docs:reference` was not run), and when an export has no
   # TSDoc summary. The shared workflow has no input for it, so it is a job of its own beside `ci`,
-  # and its context is `docs-reference`. Never rename it once the ruleset requires it.
+  # and its context is `docs-reference`. Never rename it.
   docs-reference:
     name: docs-reference
     runs-on: ubuntu-latest

@@ -1,6 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -69,8 +77,8 @@ describe("package facts that must agree", () => {
   });
 
   // engines.node and the CI matrix describe the same promise: the lowest Node line CI tests is the
-  // floor package.json states. Each matrix value is also a required check, so change the ruleset
-  // before changing either.
+  // floor package.json states. Each matrix value also reports a context of its own, so change the
+  // ruleset before changing either.
   it("tests the Node floor that engines.node states, and nothing below it", () => {
     const floor = /^>=(\d+)\.0\.0$/.exec(pkg.engines.node)?.[1];
     expect(floor, "engines.node must read >=N.0.0").toBeDefined();
@@ -121,6 +129,28 @@ describe("the release workflow", () => {
     expect(Object.keys(release.jobs)).toEqual(["release", "image-version", "image-publish"]);
   });
 
+  // Every caller of a shared workflow, in every workflow file, names the same published reference,
+  // by its full commit with the reference name beside it, so one rule set runs everywhere and the
+  // callers move together.
+  it("names one published reference in every caller of a shared workflow", () => {
+    const lines = readdirSync(".github/workflows")
+      .filter((file) => file.endsWith(".yml"))
+      .flatMap((file) => readFileSync(`.github/workflows/${file}`, "utf8").split("\n"))
+      .filter((line) => /^\s*uses: cosyte\/\.github\//.test(line));
+    expect(lines.length).toBeGreaterThan(1);
+    const pins = lines.map(
+      (line) =>
+        /^\s*uses: cosyte\/\.github\/\.github\/workflows\/[a-z-]+\.yml@([0-9a-f]{40}) # (workflows-\d{4}-\d{2}-\d{2}-([0-9a-f]{12}))$/.exec(
+          line,
+        ) ?? [],
+    );
+    for (const [, commit, , short] of pins) {
+      expect(commit, "uses a full commit and its reference name").toBeDefined();
+      expect(commit?.slice(0, 12)).toBe(short);
+    }
+    expect(new Set(pins.map(([, commit, name]) => `${commit} ${name}`)).size).toBe(1);
+  });
+
   it("calls the shared release workflow at the same published commit as CI", () => {
     expect(job?.uses).toMatch(/^cosyte\/\.github\/\.github\/workflows\/release\.yml@/);
     const ciCommit = pinnedCommit(ci.jobs["ci"]?.uses ?? "");
@@ -145,6 +175,12 @@ describe("the release workflow", () => {
     expect(job?.with?.["expect-unpublished-deps"]).toBe(
       ci.jobs["ci"]?.with?.["expect-unpublished-deps"],
     );
+  });
+
+  // Both default off in the shared pipeline, and a gate that is off passes without running.
+  it("checks the packed tarball and runs the docs samples against it before the publish", () => {
+    expect(job?.with?.["run-package-checks"]).toBe(true);
+    expect(job?.with?.["run-tarball-samples"]).toBe(true);
   });
 
   // The shared pipeline's `version` job installs on Node 22 unless told otherwise, and pnpm refuses

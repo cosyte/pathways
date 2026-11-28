@@ -232,7 +232,7 @@ describe("a schedule per polled source", () => {
     clock.advance(9_999);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(often.polledAt).toEqual([AT]);
-    often.inbox.push("SYNTH-1");
+    often.inbox.push("SYN-1");
     clock.advance(1);
     await eventually(() => out.sent.length === 1 && clock.parkedUntil(AT + 20_000));
     expect(often.polledAt).toEqual([AT, AT + 10_000]);
@@ -337,10 +337,10 @@ describe("a pass's deadline", () => {
     await eventually(() => hung.polledAt.length === 1 && clock.parkedUntil(AT + 1_000));
 
     // The hung pass holds the other channel up not at all.
-    busy.inbox.push("SYNTH-1");
+    busy.inbox.push("SYN-1");
     clock.advance(1_000);
     await eventually(() => out.sent.length === 1 && clock.parkedUntil(AT + 2_000));
-    busy.inbox.push("SYNTH-2");
+    busy.inbox.push("SYN-2");
     clock.advance(1_000);
     await eventually(() => out.sent.length === 2 && clock.parkedUntil(AT + 3_000));
     expect(named(events, "poll-deadline")).toEqual([]);
@@ -356,7 +356,7 @@ describe("a pass's deadline", () => {
       deadlineMs: 60_000,
     });
     expect(hung.signals[0]?.aborted).toBe(true);
-    await expect(hung.sink?.receive(bytes("SYNTH-LATE"))).rejects.toMatchObject({
+    await expect(hung.sink?.receive(bytes("SYN-LATE"))).rejects.toMatchObject({
       code: "POLL_DEADLINE",
     });
 
@@ -384,13 +384,13 @@ describe("a pass's deadline", () => {
       { hung: { source: hung, destinations: [out] } },
       clock,
     );
-    hung.inbox.push("SYNTH-1");
+    hung.inbox.push("SYN-1");
     const release = hung.hang();
     const tick = engine.tick();
     await eventually(() => clock.parked > 0 && hung.polledAt.length === 1);
     clock.advance(30_000);
     await tick;
-    expect(out.sent).toEqual(["SYNTH-1"]);
+    expect(out.sent).toEqual(["SYN-1"]);
     expect(named(events, "poll-deadline")).toHaveLength(1);
     // The next tick finds the call still under way.
     await engine.tick();
@@ -449,7 +449,7 @@ describe("a pass's deadline", () => {
     const stop = new AbortController();
     const running = engine.run(stop.signal);
     await eventually(() => slow.polledAt.length === 1 && clock.parked > 0);
-    const storing = slow.sink?.receive(bytes("SYNTH-1"));
+    const storing = slow.sink?.receive(bytes("SYN-1"));
     stop.abort();
     // Its poll call never returns: the run waits for it up to the pass's deadline, then ends.
     await eventually(() => slow.signals[0]?.aborted === true && clock.parkedUntil(AT + 300_000));
@@ -457,10 +457,10 @@ describe("a pass's deadline", () => {
     await running;
     expect(await storing).toBeGreaterThan(0);
     // The last pass took it through to delivery, as the end of a tick would.
-    expect(out.sent).toEqual(["SYNTH-1"]);
+    expect(out.sent).toEqual(["SYN-1"]);
     expect((await store.messageCounts("slow")).transformed).toBe(1);
     expect(slow.signals[0]?.aborted).toBe(true);
-    await expect(slow.sink?.receive(bytes("SYNTH-2"))).rejects.toMatchObject({
+    await expect(slow.sink?.receive(bytes("SYN-2"))).rejects.toMatchObject({
       code: "POLL_DEADLINE",
     });
     // Cut off by the stop, not by its deadline.
@@ -518,7 +518,7 @@ describe("a pass's deadline", () => {
       (signal: AbortSignal, sink: MessageSink): Promise<void> =>
         new Promise<void>((resolve, reject) => {
           signal.addEventListener("abort", () => {
-            sink.receive(bytes("SYNTH-LATE")).then(() => {
+            sink.receive(bytes("SYN-LATE")).then(() => {
               resolve();
             }, reject);
           });
@@ -531,7 +531,7 @@ describe("a pass's deadline", () => {
       poll: (sink, signal) => {
         polls += 1;
         return sink
-          .receive(bytes(`SYNTH-${String(polls)}`))
+          .receive(bytes(`SYN-${String(polls)}`))
           .then(() => hold(signal as AbortSignal, sink));
       },
     };
@@ -547,7 +547,7 @@ describe("a pass's deadline", () => {
     await sleep(20);
     stop.abort();
     await expect(running).resolves.toBeUndefined();
-    expect(out.sent).toEqual(["SYNTH-1"]);
+    expect(out.sent).toEqual(["SYN-1"]);
     expect(named(events, "poll-failed-after-cut")).toEqual([]);
   });
 
@@ -559,13 +559,11 @@ describe("a pass's deadline", () => {
     const failing: SourceConnector = {
       poll: (sink, signal) => {
         polls += 1;
-        return sink.receive(bytes(`SYNTH-${String(polls)}`)).then(
+        return sink.receive(bytes(`SYN-${String(polls)}`)).then(
           () =>
             new Promise<void>((_resolve, reject) => {
               signal?.addEventListener("abort", () => {
-                reject(
-                  Object.assign(new Error("SYNTH-SECRET client text"), { code: "SYNTH_RESET" }),
-                );
+                reject(Object.assign(new Error("SYN-SECRET client text"), { code: "SYNTH_RESET" }));
               });
             }),
         );
@@ -582,12 +580,12 @@ describe("a pass's deadline", () => {
     await sleep(20);
     stop.abort();
     await expect(running).resolves.toBeUndefined();
-    expect(out.sent).toEqual(["SYNTH-1"]);
+    expect(out.sent).toEqual(["SYN-1"]);
     await eventually(() => named(events, "poll-failed-after-cut").length === 1);
     expect(named(events, "poll-failed-after-cut")).toEqual([
       expect.objectContaining({ level: 40, channel: "failing", code: "SYNTH_RESET" }),
     ]);
-    expect(JSON.stringify(events)).not.toContain("SYNTH-SECRET");
+    expect(JSON.stringify(events)).not.toContain("SYN-SECRET");
   });
 });
 
@@ -718,7 +716,7 @@ describe("a deadline on every delivery", () => {
       { slow: { source, destinations: [out] } },
       clock,
     );
-    source.inbox.push("SYNTH-1");
+    source.inbox.push("SYN-1");
     const tick = engine.tick();
     await eventually(() => out.signals.length === 1 && clock.parked > 0);
     clock.advance(1_999);
@@ -737,7 +735,7 @@ describe("a deadline on every delivery", () => {
     out.hanging = false;
     clock.advance(1_000);
     await engine.tick();
-    expect(out.sent).toEqual(["SYNTH-1"]);
+    expect(out.sent).toEqual(["SYN-1"]);
     expect(named(events, "delivered")).toHaveLength(1);
   });
 
@@ -752,9 +750,9 @@ describe("a deadline on every delivery", () => {
       { quick: { source, destinations: [out] } },
       clock,
     );
-    source.inbox.push("SYNTH-1", "SYNTH-2", "SYNTH-3", "SYNTH-4", "SYNTH-5");
+    source.inbox.push("SYN-1", "SYN-2", "SYN-3", "SYN-4", "SYN-5");
     await engine.tick();
-    expect(out.sent).toEqual(["SYNTH-1", "SYNTH-2", "SYNTH-3", "SYNTH-4", "SYNTH-5"]);
+    expect(out.sent).toEqual(["SYN-1", "SYN-2", "SYN-3", "SYN-4", "SYN-5"]);
     expect(clock.asked.filter((ms) => ms === 30_000)).toHaveLength(1);
     expect(clock.parked).toBe(0);
   });
@@ -769,7 +767,7 @@ describe("a deadline on every delivery", () => {
       { slow: { source, destinations: [out] } },
       clock,
     );
-    source.inbox.push("SYNTH-1");
+    source.inbox.push("SYN-1");
     const tick = engine.tick();
     await eventually(() => out.signals.length === 1 && clock.parked > 0);
     clock.advance(29_999);

@@ -123,7 +123,7 @@ identity, and nothing would tell their deliveries apart once one of them is remo
 one is enough. Two `module` destinations of one module with different `options` are such a pair.
 
 Its context is the channel transform's, with `ctx.destination` beside it: the destination's `index`
-(from 0), its `name` and its `kind` (`file`, `http`, `mllp`, `tcp`, `smtp` or `module`).
+(from 0), its `name` and its `kind` (`file`, `http`, `mllp`, `tcp`, `smtp`, `channel` or `module`).
 
 What each destination gets is recorded in one write with the message, so a destination's queue keeps
 the order messages arrived in:
