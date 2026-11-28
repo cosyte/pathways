@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import fc from "fast-check";
+import { assertProperty } from "@cosyte/test-utils";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadProject } from "../src/config/load.js";
@@ -330,7 +331,8 @@ describe("a channel name that would break the text", () => {
   });
 
   it("whatever its characters, the text stays valid and the name reads back whole", () => {
-    fc.assert(
+    assertProperty(
+      "whatever its characters, the text stays valid and the name reads back whole",
       fc.property(fc.string({ unit: "binary" }), (name) => {
         const metrics = new EngineMetrics([{ name, destinations: 1 }], () => MADE_AT);
         metrics.deliveryAttempt(name, 0, "delivered", 0.02);
@@ -343,6 +345,7 @@ describe("a channel name that would break the text", () => {
           }
         }
       }),
+      {},
     );
   });
 });

@@ -4,6 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import fc from "fast-check";
+import { assertProperty } from "@cosyte/test-utils";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
 import { channelGraphProblems, type ChannelLinks } from "../src/config/channel-graph.js";
@@ -258,7 +259,8 @@ destinations:
       }),
       { maxLength: 12 },
     );
-    fc.assert(
+    assertProperty(
+      "refuse every cycle in a random graph of channel destinations, and nothing else",
       fc.property(graph, (edges) => {
         const channels: ChannelLinks[] = names.map((name) => ({
           name,
@@ -279,6 +281,7 @@ destinations:
           }
         }
       }),
+      {},
     );
   });
 });
