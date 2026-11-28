@@ -58,6 +58,11 @@ jobs:
       # `engine-strict=true` in .npmrc). Without it the `version` job runs on 22, where pnpm refuses
       # to install this package.
       node-version: "24"
+      # Before the publish, on the version commit: the packed tarball installs into a clean folder
+      # and each entry point loads by name, and every docs sample not marked no-run runs against
+      # that tarball alone, with the optional peers installed beside it.
+      run-package-checks: true
+      run-tarball-samples: true
     secrets: inherit
 
   # THE IMAGE. Once a version has its GitHub release (the shared pipeline cuts it after npm serves

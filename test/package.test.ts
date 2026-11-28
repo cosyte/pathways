@@ -177,6 +177,12 @@ describe("the release workflow", () => {
     );
   });
 
+  // Both default off in the shared pipeline, and a gate that is off passes without running.
+  it("checks the packed tarball and runs the docs samples against it before the publish", () => {
+    expect(job?.with?.["run-package-checks"]).toBe(true);
+    expect(job?.with?.["run-tarball-samples"]).toBe(true);
+  });
+
   // The shared pipeline's `version` job installs on Node 22 unless told otherwise, and pnpm refuses
   // to install a package whose engines.node starts above it, so every release job runs on our floor.
   it("runs every shared release job on the package's own Node floor", () => {
