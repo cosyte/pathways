@@ -2,30 +2,16 @@
 
 Pathways, our code-first healthcare integration engine, published to npm as `@cosyte/pathways`
 under MIT. Channels are YAML files, transforms are TypeScript, and a `pathways` command runs and
-tests them. This repository is public. It started from scratch on 2026-11-07. The plan is the
-umbrella's `plans/pathways.md`, with the control map in `plans/hitrust.md`: read both before
-changing behavior, and update them in the same change that moves the work.
+tests them. This repository is public. It started from scratch on 2026-11-07.
 
 @AGENTS.md
 
 ## Gate
 
-Required checks, by context: `ci / verify (24, ubuntu-latest)`, `ci / verify (26, ubuntu-latest)`,
-`ci / actionlint`, `ci / prepublish`, `codeql / analyze (javascript-typescript)`,
-`no-emdash / tracked-files`, `no-internal-refs / public-surface`, `claude-card`, `databases`,
-`image` and `pr-title / conventional-commits`. From the repo root, with pnpm 10.34.5 on `PATH`:
-
-```sh
-pnpm install --frozen-lockfile
-pnpm typecheck && pnpm lint && pnpm format:check && pnpm phi-scan
-pnpm test && pnpm test:coverage && pnpm build && pnpm attw
-pnpm check:no-emdash && pnpm check:no-internal-refs && pnpm check:claude-card
-```
-
-Inside the umbrella, where `.git` is a file, set `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1` before
-`pnpm attw`, or the hook installer's error lands in its JSON (#1). The storage and engine suites
-also run on each server whose URL is set: `.github/workflows/databases.yml`, one job per server.
-Before and after a change that could move throughput, run `pnpm bench`; both numbers go in the PR.
+The gate is under `## The gate` in AGENTS.md, in the order CI runs it. In a checkout where `.git`
+is a file (a worktree or a submodule), set `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1` before `pnpm attw`,
+or the hook installer's error lands in its JSON (#1). Before and after a change that could move
+throughput, run `pnpm bench`; both numbers go in the PR.
 
 ## Hazard
 
@@ -37,8 +23,9 @@ receiver with the wrong picture of a patient. Keep message text out of logs, err
 
 Each with its PRs; the comments at the code it guards give the reasons.
 
-- Required checks are context names: never rename a workflow or job, drop a matrix value, or move a
-  step out of `ci / verify`. Node 24 or later; `test/package.test.ts` holds the matrix to it (#1).
+- Check contexts are names a ruleset holds: never rename a workflow or job, drop a matrix value,
+  or move a step out of `ci / verify`. Node 24 or later; `test/package.test.ts` holds the matrix
+  to it (#1).
 - Fixtures are synthetic only. Logs, errors, CLI output, hook events and the health body carry ids,
   counts and codes, never a message's content, an error's own text or a source file name
   (#1, #5, #10, #15).
@@ -56,5 +43,5 @@ Each with its PRs; the comments at the code it guards give the reasons.
 - The worker loads its format's parser with `import()` on first use; user modules load in the main
   thread with a plain `import()` (#11, #15).
 - We never call Pathways HIPAA or HITRUST compliant or certified: it is built to the controls (#1).
-- The starter ships in the tarball with no README (public copy, which waits for the operator), the
-  `Dockerfile` pins every image by digest (#1, #9).
+- The starter ships in the tarball with no README, and the `Dockerfile` pins every image by
+  digest (#1, #9).

@@ -31,12 +31,12 @@ memory everywhere, and against LocalStack's S3 and Azurite where `PATHWAYS_TEST_
 
 ## The gate
 
-Run these from the repo root, in this order, before you push. CI runs the first nine on Linux on
-Node 24 and 26 (`ci / verify`) and on Windows and macOS on Node 24 (`systems / verify`), installs the
-packed package and runs it on all three (`tarball-smoke`), and runs the em-dash gate, the
-public-surface gate, and the CLAUDE.md card checker as workflows of their own. The build, test, lint, typecheck and format scripts delegate to
-`cosyte-process` from `@cosyte/process`, which owns the tool versions; `pnpm test` also runs
-`pnpm check:process`, its wiring check.
+Run these from the repo root, in this order, before you push. It is what CI runs: the first nine
+in `ci / verify` on Linux on Node 24 and 26 and in `systems / verify` on Windows and macOS on
+Node 24, then `pnpm test:perf` in `ci / scaling-gate`, `pnpm check:docs-reference` in
+`docs-reference`, and the last three as workflows of their own. The build, test, lint, typecheck
+and format scripts delegate to `cosyte-process` from `@cosyte/process`, which owns the tool
+versions; `pnpm test` also runs `pnpm check:process`, its wiring check.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -48,15 +48,32 @@ pnpm test
 pnpm test:coverage
 pnpm build
 pnpm attw
+pnpm test:perf
+pnpm check:docs-reference
 pnpm check:no-emdash
 pnpm check:no-internal-refs
 pnpm check:claude-card
 ```
 
+CI also installs the packed package and runs it on all three systems (`tarball-smoke`, which
+`scripts/tarball-smoke.ts` runs), runs the storage, engine and operator tests on each database
+server (`databases`, with the URLs above), and builds and runs the Docker image (`docker.yml`). Each
+needs what a workstation may not have, so set the URLs or run Docker to run them yourself.
+
 The em-dash gate also reads the pull request title, body, and commit messages: pipe each through
 `pnpm check:no-emdash --stdin <label>` before you open one.
 
-## Schema steps
+## Rules
+
+- Explanation of how something works belongs in `docs-content/`, the pages docs.cosyte.com renders,
+  not in this file or in a comment.
+- Synthetic data only. Pathways moves messages that carry patients' identities and records, so real
+  patient data never enters this repository: not in a fixture, a test, a log, or an issue. Fixtures
+  come from `@cosyte/synth` or are written by hand, and `pnpm phi-scan` checks every commit.
+- No file states which checks a ruleset requires: read them with
+  `gh api repos/cosyte/pathways/rules/branches/main`.
+
+### Schema steps
 
 Every schema step, in `migrations()` in `src/storage/store.ts`, carries a tag, and the type refuses one
 without:
@@ -74,12 +91,6 @@ does not re-add a dropped column or reuse a dropped index's name), and a later r
 runs when an earlier release's contract steps were never applied. Each step records itself in
 `schema_info`; `test/schema-versions.test.ts` and `test/schema-steps.test.ts` hold the gate to this on
 every database.
-
-## Data
-
-Synthetic data only. Pathways moves messages that carry patients' identities and records, so real
-patient data never enters this repository: not in a fixture, a test, a log, or an issue. Fixtures
-come from `@cosyte/synth` or are written by hand, and `pnpm phi-scan` checks every commit.
 
 ## Contributing
 
