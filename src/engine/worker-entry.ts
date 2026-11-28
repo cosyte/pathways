@@ -2932,7 +2932,7 @@ export function transferable(outputs: readonly Uint8Array[]): ArrayBuffer[] {
   return [...buffers];
 }
 
-/* v8 ignore start: runs only inside a worker thread, which the coverage of the test process does not
+/* v8 ignore start -- runs only inside a worker thread, which the coverage of the test process does not
    reach. The functions above carry the logic and are tested directly. */
 // No top-level await: the shared build also emits this entry as CommonJS.
 if (!isMainThread && parentPort !== null && isWorkerSetup(workerData)) {

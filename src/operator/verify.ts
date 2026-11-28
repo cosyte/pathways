@@ -122,7 +122,7 @@ export async function verifyCommand(
       }
     } else {
       const { store, audit } = context;
-      /* v8 ignore next 3 -- the command opens the store for every selection but samples */
+      /* v8 ignore next -- the command opens the store for every selection but samples */
       if (store === undefined || audit === undefined) {
         throw new Error("verifying stored messages needs the store and its audit log");
       }
@@ -208,7 +208,7 @@ class Runner {
       await started.start();
       return started;
     } catch (error) {
-      /* v8 ignore next: start() rejects only with TransformLoadError */
+      /* v8 ignore next -- start() rejects only with TransformLoadError */
       if (!(error instanceof TransformLoadError)) throw error;
       return error.failure;
     }
@@ -253,8 +253,8 @@ function outcomeOf(
  */
 function destinationOutcome(outcome: TransformOutcome, setup: DestinationSetup): TransformOutcome {
   if (!outcome.ok) return outcome;
-  /* v8 ignore next 2 -- the worker replies for every destination it was given */
   const result = outcome.destinations?.[setup.index];
+  /* v8 ignore next -- the worker replies for every destination it was given */
   if (result === undefined) return { ok: true, outputs: outcome.outputs };
   return result.ok ? { ok: true, outputs: result.outputs } : { ok: false, failure: result.failure };
 }
@@ -285,7 +285,7 @@ async function verifyBatch(stored: Stored, batch: readonly MessageSummary[]): Pr
     const setups = destinationSetups(config);
     const body = await store.messageBody(message.id);
     const list = listOf(results, message.channel);
-    /* v8 ignore next 4 -- the message was listed a moment ago; retention can delete it meanwhile */
+    /* v8 ignore next -- the message was listed a moment ago; retention can delete it meanwhile */
     if (body === undefined) {
       list.push({ message: message.id, outcome: "failed", reason: "deleted while verify ran" });
       continue;

@@ -660,7 +660,7 @@ export class EngineMetrics {
         return store === undefined ? [] : [sample(name, [], store.up ? 1 : 0)];
       case "pathways_store_latency_seconds":
         return store === undefined ? [] : [sample(name, [], store.latencySeconds)];
-      /* v8 ignore next 2: every family above has its case */
+      /* v8 ignore next -- every family above has its case */
       default:
         return [];
     }

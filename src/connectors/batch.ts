@@ -250,7 +250,7 @@ export async function* splitPieces(
     return;
   }
   const separator = options.split === "lines" ? Uint8Array.of(LF) : options.delimiter;
-  /* v8 ignore next 3 -- the configuration refuses a delimiter cut without a delimiter */
+  /* v8 ignore next -- the configuration refuses a delimiter cut without a delimiter */
   if (separator === undefined || separator.byteLength === 0) {
     throw new TypeError("a delimiter batch needs a delimiter of at least one byte");
   }

@@ -132,7 +132,7 @@ export async function runChannelTests(
     try {
       await worker.start();
     } catch (error) {
-      /* v8 ignore next: start() rejects only with TransformLoadError */
+      /* v8 ignore next -- start() rejects only with TransformLoadError */
       if (!(error instanceof TransformLoadError)) throw error;
       options.out(`FAIL ${channel.name}: ${describeFailure(error.failure, channel)}`);
       failed += inputs.length;
@@ -225,7 +225,7 @@ async function compareDestinations(comparison: DestinationComparison): Promise<C
     const name = destinationLabel(setup);
     const expectedFile = destinationExpectedName(input, setup);
     const where = `${label} -> ${name}`;
-    /* v8 ignore next 4 -- the worker replies for every destination it was given */
+    /* v8 ignore next -- the worker replies for every destination it was given */
     if (result === undefined) {
       failed += 1;
       continue;
