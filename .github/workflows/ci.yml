@@ -34,13 +34,12 @@ jobs:
   #   head build, interleaved on one runner. Advisory: it never fails, so never require it.
   # A skipped job satisfies a required check, so require `scaling-gate` only while its input below
   # stays on. `systems` below runs `verify` on Windows and macOS, and `tarball-smoke` installs the
-  # packed package on all three systems. The full reading, the budgets and the profile are in bench-reading.yml. This caller
-  # moved to the 2026-11-10 reference, the first with those two jobs, and release.yml with it, since
-  # test/package.test.ts holds the two to one commit (its release workflow is unchanged between the
-  # two references); the other callers stay where they were. The jobs that reference added beside
-  # these two (bun, deno, coverage-ratchet, mutation) stay off, as their inputs default to.
+  # packed package on all three systems. The full reading, the budgets and the profile are in
+  # bench-reading.yml. Every caller of a shared workflow, in every file here, names one published
+  # reference, and they move together: test/package.test.ts fails when two differ. The shared jobs
+  # this caller leaves out (bun, deno, coverage-ratchet, mutation) stay off, as their inputs default to.
   ci:
-    uses: cosyte/.github/.github/workflows/ci.yml@0be6757a773885cbd5165dbfa0f93772d907b3e8 # workflows-2026-11-10-0be6757a7738
+    uses: cosyte/.github/.github/workflows/ci.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     with:
       run-phi-scan: true
       node-versions: '["24", "26"]'
@@ -66,7 +65,7 @@ jobs:
   # macos-latest)`. Never rename this job once the ruleset requires them. On Windows the shared job
   # checks text files out with LF before the checkout, and .gitattributes says the same.
   systems:
-    uses: cosyte/.github/.github/workflows/ci.yml@0be6757a773885cbd5165dbfa0f93772d907b3e8 # workflows-2026-11-10-0be6757a7738
+    uses: cosyte/.github/.github/workflows/ci.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     with:
       run-phi-scan: true
       node-versions: '["24"]'

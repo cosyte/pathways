@@ -38,3 +38,9 @@ node_modules/
 # comments in src/. Its --check compares the committed pages with what it writes, byte for byte, so
 # formatting them here would make the check fail on every run.
 docs-content/api/
+
+# The shared CI, release and mutation workflows check their tooling out inside the workspace for
+# the length of a job. Those checkouts are another repository's files, never formatted here.
+.cosyte-ci-tooling/
+.cosyte-mutation-tooling/
+.cosyte-release-tooling/
