@@ -232,7 +232,7 @@ export async function bulkReplayCommand(
         ? { phase: "scope", ...scopeDetail(scope), count, batch: options.batch }
         : { phase: "resume", run, count, batch: options.batch },
   });
-  /* v8 ignore next: record returns one entry per input */
+  /* v8 ignore next -- record returns one entry per input */
   if (begun === undefined) throw new Error("the audit entry was not written");
   run ??= begun.id;
 

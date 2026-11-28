@@ -6,7 +6,7 @@ import { run } from "../cli.js";
 // The process entry: glue between the real stdout, stderr, signals and exit code and `run`, which
 // the tests cover directly. It is excluded from coverage because it runs only as a separate process.
 // No top-level await: the shared build also emits this entry as CommonJS.
-/* v8 ignore start */
+/* v8 ignore start -- the process entry, which runs only as a separate process */
 const stop = new AbortController();
 process.once("SIGINT", () => stop.abort());
 process.once("SIGTERM", () => stop.abort());

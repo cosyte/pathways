@@ -149,7 +149,7 @@ function hl7(): typeof Hl7 {
   if (library !== undefined) return library;
   const require = createRequire(import.meta.url);
   const resolve = (import.meta as { resolve?: (specifier: string) => string }).resolve;
-  /* v8 ignore next 3 -- the CommonJS build's branch: the tests run the ES module source */
+  /* v8 ignore next -- the CommonJS build's branch: the tests run the ES module source */
   library = (
     resolve === undefined ? require("@cosyte/hl7") : require(fileURLToPath(resolve("@cosyte/hl7")))
   ) as typeof Hl7;

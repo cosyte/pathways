@@ -866,7 +866,7 @@ export class FileSource implements SourceConnector {
   private async setAsideRejected(file: SourceFile, parts: readonly string[]): Promise<void> {
     const { errorDir, onFileFault } = this.options;
     const { fs } = this;
-    /* v8 ignore next 4: start refuses a channel that stores nothing with a file source and no errorDir */
+    /* v8 ignore next -- start refuses a channel that stores nothing with a file source and no errorDir */
     if (errorDir === undefined) {
       onFileFault?.({ reason: "rejected", moved: false });
       return;

@@ -494,7 +494,7 @@ async function init(target: string, io: CliIo): Promise<number> {
   try {
     files = await initProject(target);
   } catch (error) {
-    /* v8 ignore next: initProject rejects only with InitError */
+    /* v8 ignore next -- initProject rejects only with InitError */
     if (!(error instanceof InitError)) throw error;
     io.err(
       `pathways: ${INIT_REFUSALS[error.reason]}${error.code === undefined ? "" : ` (${error.code})`}\n`,
@@ -564,7 +564,7 @@ async function secretsOrExit(
       io.err(`pathways: ${error.message}\n`);
       return EXIT.failed;
     }
-    /* v8 ignore next: the rest throw only ConfigError */
+    /* v8 ignore next -- the rest throw only ConfigError */
     if (!(error instanceof ConfigError)) throw error;
     reportConfigError(error, io);
     return EXIT.config;
@@ -587,7 +587,7 @@ async function keysOrExit(
       io.err(`pathways: ${error.message}\n`);
       return EXIT.failed;
     }
-    /* v8 ignore next: the rest throw only ConfigError */
+    /* v8 ignore next -- the rest throw only ConfigError */
     if (!(error instanceof ConfigError)) throw error;
     reportConfigError(error, io);
     return EXIT.config;
@@ -770,7 +770,7 @@ async function start(projectDir: string, mode: StartMode, io: CliIo): Promise<nu
   const { drain } = project;
   let notReady: NodeJS.Timeout | undefined;
   const told = (): void => {
-    /* v8 ignore next: the lease was lost first, and the run is ending already */
+    /* v8 ignore next -- the lease was lost first, and the run is ending already */
     if (signal.aborted) return;
     const running = state === "running";
     state = "draining";
@@ -870,7 +870,7 @@ async function start(projectDir: string, mode: StartMode, io: CliIo): Promise<nu
       if (project.probes !== undefined) probeListener = probeEndpointFor(project.probes, probes);
     } catch (error) {
       await store.close();
-      /* v8 ignore next: healthEndpointFor throws only ConfigError */
+      /* v8 ignore next -- healthEndpointFor throws only ConfigError */
       if (!(error instanceof ConfigError)) throw error;
       reportConfigError(error, io);
       return EXIT.config;
@@ -1073,7 +1073,7 @@ async function runEngine(
     }
     if (!(error instanceof TransformLoadError)) throw error;
     const channel = project.channels.find((c) => c.name === error.channel);
-    /* v8 ignore next: the engine names only channels it was given */
+    /* v8 ignore next -- the engine names only channels it was given */
     const detail =
       channel === undefined ? error.failure.name : describeFailure(error.failure, channel);
     io.err(`pathways: channel ${error.channel}: ${detail}\n`);
@@ -1166,7 +1166,7 @@ async function openControl(
     try {
       next = await loadProject(project.root, { env });
     } catch (error) {
-      /* v8 ignore next: loadProject rejects only with ConfigError */
+      /* v8 ignore next -- loadProject rejects only with ConfigError */
       if (!(error instanceof ConfigError)) throw error;
       return { config: "invalid-config" };
     }
@@ -1448,7 +1448,7 @@ async function rekeyStore(
   const context = { ...bare, secrets };
   const keys = await keysOrExit(project, context, io);
   if (typeof keys === "number") return keys;
-  /* v8 ignore next: every encryption but none has keys */
+  /* v8 ignore next -- every encryption but none has keys */
   if (keys === undefined) return EXIT.config;
   let store: MessageStore;
   try {
@@ -1698,7 +1698,7 @@ async function hooksOrExit(
       io.err(`pathways: ${error.message}\n`);
       return EXIT.failed;
     }
-    /* v8 ignore next: HookSet.open throws only ExtensionLoadError and ConfigError */
+    /* v8 ignore next -- HookSet.open throws only ExtensionLoadError and ConfigError */
     if (!(error instanceof ConfigError)) throw error;
     reportConfigError(error, io);
     return EXIT.config;

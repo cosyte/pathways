@@ -484,10 +484,10 @@ export class MllpSource implements SourceConnector {
         drainTimeoutMs: this.options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS,
       });
     };
-    /* v8 ignore next: a stop that lands between the connection opening and this line */
+    /* v8 ignore next -- a stop that lands between the connection opening and this line */
     if (signal.aborted) onAbort();
     signal.addEventListener("abort", onAbort, { once: true });
-    /* v8 ignore next: a connected socket has its peer's address and port */
+    /* v8 ignore next -- a connected socket has its peer's address and port */
     conn.notifyConnect(socket.remoteAddress ?? null, socket.remotePort ?? null);
     sink.sourceUp?.();
     this.report("info", "mllp-connected", { tls });
@@ -506,7 +506,7 @@ export class MllpSource implements SourceConnector {
         closed: false,
         queued: 0,
         facts: {
-          /* v8 ignore next: a connection that delivered a message has the address it came from */
+          /* v8 ignore next -- a connection that delivered a message has the address it came from */
           ...(remoteAddress === null ? {} : { remoteAddress }),
           ...(subject === undefined ? {} : { tlsPeerSubject: subject }),
         },
@@ -541,7 +541,7 @@ export class MllpSource implements SourceConnector {
     const { maxConnectionAgeMs } = this.options;
     if (maxConnectionAgeMs === undefined) return false;
     const connectedAt = conn.getStats().connectedAt;
-    /* v8 ignore next: a connection that brought a message has connected */
+    /* v8 ignore next -- a connection that brought a message has connected */
     if (connectedAt === null) return false;
     return Date.now() - connectedAt.getTime() >= maxConnectionAgeMs;
   }

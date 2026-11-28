@@ -1188,7 +1188,7 @@ function httpClientChecks(
   ctx: z.RefinementCtx,
 ): void {
   const url = URL.parse(value.url);
-  /* v8 ignore next: the url refinement above has already passed */
+  /* v8 ignore next -- the url refinement above has already passed */
   if (url === null) return;
   if (url.username !== "" || url.password !== "") {
     ctx.addIssue({
