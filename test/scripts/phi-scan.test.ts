@@ -155,6 +155,15 @@ function committedAllowList(): AllowList {
     dobs: new Set(),
     ids: new Set(),
     emailDomains: new Set(),
+    addresses: new Set(),
+    cities: new Set(),
+    zips: new Set(),
+    phones: new Set(),
+    emails: new Set(),
+    fileEmails: new Map(),
+    personNames: new Set(),
+    personNamePrefixes: new Set(),
+    dates: new Set(),
   };
   for (const line of readFileSync(join(REPO_ROOT, "scripts", "phi-allow-list.txt"), "utf8").split(
     /\r?\n/,
@@ -174,6 +183,15 @@ const EMPTY: AllowList = {
   dobs: new Set(),
   ids: new Set(),
   emailDomains: new Set(),
+  addresses: new Set(),
+  cities: new Set(),
+  zips: new Set(),
+  phones: new Set(),
+  emails: new Set(),
+  fileEmails: new Map(),
+  personNames: new Set(),
+  personNamePrefixes: new Set(),
+  dates: new Set(),
 };
 
 /** The fields `detectFields` raises over `text`, in order, and every hit it raised. */
