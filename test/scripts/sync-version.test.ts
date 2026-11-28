@@ -29,14 +29,14 @@ const SCRIPT = join(REPO_ROOT, "scripts", "sync-version.ts");
  */
 const TSX = join(REPO_ROOT, "node_modules", "tsx", "dist", "cli.mjs");
 
-const DOC = '/** The version. */\nexport const VERSION = "0.0.0";\n';
+const DOC = '/** The version. */\nexport const VERSION: string = "0.0.0";\n';
 
 describe("rewriteVersion", () => {
   it("writes the manifest's version into the one declaration", () => {
     expect(rewriteVersion(DOC, "0.1.0")).toEqual({
       ok: true,
       changed: true,
-      text: '/** The version. */\nexport const VERSION = "0.1.0";\n',
+      text: '/** The version. */\nexport const VERSION: string = "0.1.0";\n',
     });
   });
 
@@ -49,7 +49,7 @@ describe("rewriteVersion", () => {
     expect(result).toEqual({
       ok: true,
       changed: true,
-      text: '/** The version. */\nexport const VERSION = "1.0.0-$&.$1";\n',
+      text: '/** The version. */\nexport const VERSION: string = "1.0.0-$&.$1";\n',
     });
   });
 
@@ -70,19 +70,20 @@ describe("rewriteVersion", () => {
   it("refuses a source with no declaration, so a rename cannot pass silently", () => {
     expect(rewriteVersion("export const PACKAGE_VERSION = '0.0.0';\n", "0.1.0")).toEqual({
       ok: false,
-      reason: 'found no `export const VERSION = "...";` line at column 0',
+      reason: 'found no `export const VERSION: string = "...";` line at column 0',
     });
   });
 
   it("does not take an indented or commented declaration for the real one", () => {
-    const source = ' * export const VERSION = "9.9.9";\n  export const VERSION = "9.9.9";\n';
+    const source =
+      ' * export const VERSION: string = "9.9.9";\n  export const VERSION: string = "9.9.9";\n';
     expect(rewriteVersion(source, "0.1.0").ok).toBe(false);
   });
 
   it("refuses two declarations, so the first one cannot win by position", () => {
     expect(rewriteVersion(`${DOC}${DOC}`, "0.1.0")).toEqual({
       ok: false,
-      reason: 'found 2 `export const VERSION = "...";` lines; expected exactly one',
+      reason: 'found 2 `export const VERSION: string = "...";` lines; expected exactly one',
     });
   });
 });
@@ -121,7 +122,9 @@ describe("syncVersion and the script", () => {
       code: 0,
       message: "sync-version: src/version.ts now reads 0.2.0",
     });
-    expect(readFileSync(join(dir, "src", "version.ts"), "utf8")).toContain('VERSION = "0.2.0";');
+    expect(readFileSync(join(dir, "src", "version.ts"), "utf8")).toContain(
+      'VERSION: string = "0.2.0";',
+    );
   });
 
   it("leaves an already-synced file untouched", () => {
@@ -152,7 +155,7 @@ describe("syncVersion and the script", () => {
     expect(syncVersion(dir)).toEqual({
       code: 1,
       message:
-        'sync-version: src/version.ts: found no `export const VERSION = "...";` line at column 0',
+        'sync-version: src/version.ts: found no `export const VERSION: string = "...";` line at column 0',
     });
     expect(readFileSync(join(dir, "src", "version.ts"), "utf8")).toBe("export {};\n");
   });
@@ -181,7 +184,9 @@ describe("syncVersion and the script", () => {
       stdout: "",
       stderr: "sync-version: src/version.ts now reads 0.3.0\n",
     });
-    expect(readFileSync(join(dir, "src", "version.ts"), "utf8")).toContain('VERSION = "0.3.0";');
+    expect(readFileSync(join(dir, "src", "version.ts"), "utf8")).toContain(
+      'VERSION: string = "0.3.0";',
+    );
   });
 
   // The same entry point loaded in this process, so the coverage report sees its lines too.

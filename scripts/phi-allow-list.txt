@@ -4,8 +4,7 @@
 # are synthetic. `scripts/phi-scan.ts` reads this file; any realistic-PHI-shaped
 # token NOT covered here is a hit. Byte-strict wire formats cannot carry an
 # inline `# synthetic: true` header (the header segment must be the first bytes),
-# so this allow-list is the synthetic-fixture declaration mechanism: the same
-# approach every sibling `@cosyte/*` parser uses.
+# so this allow-list is where a fixture's synthetic identifiers are declared.
 #
 # Format: `<TAG> <value>` per line. `#` comments and blank lines are ignored.
 #   NAME <token>          synthetic person-name word, matched case-insensitively
