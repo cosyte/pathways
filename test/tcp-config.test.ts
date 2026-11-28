@@ -461,7 +461,7 @@ destinations:
 
     const reply = await new Promise<string>((resolve) => {
       const socket = netConnect({ host: "127.0.0.1", port }, () => {
-        socket.write("ORDER|SYNTH-0001|TEST PANEL\n");
+        socket.write("ORDER|SYN-0001|TEST PANEL\n");
       });
       socket.on("data", (chunk: Buffer) => {
         socket.destroy();
@@ -474,7 +474,7 @@ destinations:
     await engine.tick();
     for (let tries = 0; answered.length === 0 && tries < 50; tries += 1) await sleep(20);
 
-    expect(Buffer.concat(answered).toString("latin1")).toBe("ORDER|SYNTH-0001|TEST PANEL|tcp\n");
+    expect(Buffer.concat(answered).toString("latin1")).toBe("ORDER|SYN-0001|TEST PANEL|tcp\n");
     expect(await store.deliveryCounts("orders")).toMatchObject({ delivered: 1, failed: 0 });
     expect(events.filter((e) => e.event === "plaintext")).toEqual([
       expect.objectContaining({ level: 40, channel: "orders", endpoint: "source" }),
@@ -483,6 +483,6 @@ destinations:
     expect(events).toContainEqual(
       expect.objectContaining({ event: "tcp-listening", channel: "orders", port, tls: false }),
     );
-    expect(lines.join("")).not.toContain("SYNTH-0001");
+    expect(lines.join("")).not.toContain("SYN-0001");
   });
 });
