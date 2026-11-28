@@ -423,8 +423,8 @@ for (const database of TEST_DATABASES) {
   });
 }
 
-/** The schema the first slice wrote at migration 0002, as SQLite records it. */
-const FIRST_SLICE_SCHEMA = [
+/** The schema as migration 0002 left it, as SQLite records it. */
+const SCHEMA_0002 = [
   `CREATE INDEX "deliveries_by_destination_status" on "deliveries" ("channel", "destination", "status", "id")`,
   `CREATE INDEX "messages_by_channel_dedup_key" on "messages" ("channel", "dedup_key", "id")`,
   `CREATE INDEX "messages_by_channel_status" on "messages" ("channel", "status", "id")`,
@@ -436,7 +436,7 @@ const FIRST_SLICE_SCHEMA = [
 ];
 
 /**
- * The schema today: the first slice's, with the columns of migrations 0003, 0004 and 0005 added to its two
+ * The schema today: migration 0002's, with the columns of migrations 0003, 0004 and 0005 added to its two
  * tables (SQLite appends them to the recorded statement), and the audit log, the leases, schema_info and three indexes beside
  * them.
  */
@@ -477,13 +477,13 @@ function schemaOf(file: string): string[] {
   return rows.map((row) => row.sql);
 }
 
-describe("Store on SQLite files the first slice made", () => {
-  it("makes a new database as the first slice did, with 0003's, 0004's and 0005's additions, so old and new files are the same", async () => {
+describe("Store on SQLite files made at migration 0002", () => {
+  it("makes a new database as migration 0002 did, with 0003's, 0004's and 0005's additions, so old and new files are the same", async () => {
     const file = join(await makeProject({}), "new.db");
     await (await Store.open(file)).close();
     expect(schemaOf(file)).toEqual(CURRENT_SCHEMA);
-    // 0003, 0004 and 0005 only add: each of the first slice's statements is still there, as it was written.
-    for (const statement of FIRST_SLICE_SCHEMA) {
+    // 0003, 0004 and 0005 only add: each of migration 0002's statements is still there, as it was written.
+    for (const statement of SCHEMA_0002) {
       const table = /^CREATE TABLE "(messages|deliveries)"/.exec(statement);
       const current =
         table === null
@@ -496,7 +496,7 @@ describe("Store on SQLite files the first slice made", () => {
   it("opens a database made at migration 0002, keeping its messages, and brings it to 0003, 0004 and 0005 alone", async () => {
     const file = join(await makeProject({}), "at-0002.db");
     const old = new SqliteDatabase(file);
-    const statements = FIRST_SLICE_SCHEMA.filter((s) => !s.includes("sqlite_sequence"));
+    const statements = SCHEMA_0002.filter((s) => !s.includes("sqlite_sequence"));
     // Tables before the indexes on them.
     for (const statement of [
       ...statements.filter((s) => s.startsWith("CREATE TABLE")),
@@ -550,7 +550,7 @@ describe("Store on SQLite files the first slice made", () => {
   it("brings a database made before migration 0002 up to date, keeping its messages", async () => {
     const root = await makeProject({});
     const file = join(root, "old.db");
-    // The schema and migration record the first slice left behind.
+    // The schema and migration record migration 0001 left behind.
     const old = new SqliteDatabase(file);
     old.exec(`
       CREATE TABLE messages (id integer primary key autoincrement, channel text not null,

@@ -27,7 +27,7 @@ const NO_BACKSLASH_ESCAPES =
 /** A synthetic HL7 v2 message: escape sequences (`\F\`, `\S\`), quotes and bare backslashes. */
 const BODY = Buffer.from(
   [
-    "MSH|^~\\&|SYNTH-APP|SYNTH-FAC|TEST-APP|TEST-FAC|20260101000000||ORU^R01|SYNTH0001|P|2.5",
+    "MSH|^~\\&|SYN-APP|SYN-FAC|TEST-APP|TEST-FAC|20260101000000||ORU^R01|SYNTH0001|P|2.5",
     "PID|1||TEST000001^^^TESTFAC^MR||TESTPATIENT^ALPHA||19700101|U",
     `OBX|1|TX|SYNTH^Note||it\\'s \\F\\ a "quoted" value \\S\\ with \\\\ two backslashes`,
     "",
