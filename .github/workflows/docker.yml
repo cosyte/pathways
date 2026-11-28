@@ -8,7 +8,7 @@ name: Docker
 # MySQL, MariaDB and SQL Server, service containers here, through the drivers the image carries: pg,
 # mysql2 (for MySQL and MariaDB), and tedious with tarn.
 #
-# Two more jobs, which no ruleset names:
+# Two more jobs:
 #
 # - `platforms` runs the release's image steps (release.yml, `image-publish`) in the release's
 #   order, against a registry that lives for the job on the runner's loopback instead of GHCR: each
@@ -24,11 +24,9 @@ name: Docker
 # Nothing here pushes to a public registry or signs: release.yml publishes the image to
 # ghcr.io/cosyte/pathways on each release, and only there.
 #
-# A REQUIRED CHECK. The ruleset `ci-required-checks` names `image`, so a red run here blocks the
-# merge. That is why the workflow has no path filter: a required check whose workflow a filter
-# skips stays pending, and the pull request cannot merge. It is its own workflow, outside ci.yml's
-# shared `ci` job, so an edit here never changes the contexts that job reports. Never rename the
-# `image` job.
+# NO PATH FILTER: a check whose workflow a filter skips stays pending, so a ruleset that names one of
+# these jobs would hold the pull request for good. It is its own workflow, outside ci.yml's shared
+# `ci` job, so an edit here never changes the contexts that job reports. Never rename a job here.
 
 on:
   push:

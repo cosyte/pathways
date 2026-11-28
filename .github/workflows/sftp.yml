@@ -12,7 +12,7 @@ name: SFTP
 # with the other examples beside it.
 #
 # Its own workflow, beside ci.yml rather than inside it, so it never changes the contexts the shared
-# `ci` job reports and never adds to its time. No ruleset requires it yet; its context is `sftp`.
+# `ci` job reports and never adds to its time. Its context is `sftp`; never rename the job.
 #
 # The server is the runner image's own OpenSSH package, not a container: sshd runs as the runner's
 # user on a free port, so no image or root is needed. Its version is printed in the log.

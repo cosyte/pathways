@@ -7,8 +7,7 @@ name: Object stores
 # claim and then restarted, and the destination's create mode.
 #
 # Its own workflow, beside ci.yml rather than inside it, so it never changes the contexts the shared
-# `ci` job reports and never adds to its time. No ruleset requires it yet; its context is
-# `object-stores`.
+# `ci` job reports and never adds to its time. Its context is `object-stores`; never rename the job.
 #
 # MinIO's images are no longer served by Docker Hub or quay.io, so S3 runs on LocalStack, pinned to
 # a release that honours If-None-Match on PutObject. Each image is pinned by digest: LocalStack's is

@@ -7,7 +7,7 @@ name: Public-surface gate
 #
 # The installing form of the shared gate, because the command lives in node_modules. It runs on
 # Node 24, our floor: on its default of 22, pnpm refuses the install, because engines.node starts at
-# 24 with engine-strict. The job id stays `no-internal-refs`, so the required context is still
+# 24 with engine-strict. The job id stays `no-internal-refs`, so its context is still
 # `no-internal-refs / public-surface`.
 
 on:

@@ -69,7 +69,7 @@ describe("package facts that must agree", () => {
   });
 
   // engines.node and the CI matrix describe the same promise: the lowest Node line CI tests is the
-  // floor package.json states. Each matrix value is also a required check, so change the ruleset
+  // floor package.json states. Each matrix value also reports a context of its own, so change the ruleset
   // before changing either.
   it("tests the Node floor that engines.node states, and nothing below it", () => {
     const floor = /^>=(\d+)\.0\.0$/.exec(pkg.engines.node)?.[1];
