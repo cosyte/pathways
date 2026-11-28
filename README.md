@@ -228,6 +228,10 @@ What follows is in 0.0.5, the version on npm:
 
 These are on `main` and land in the next release, not in 0.0.5:
 
+- **`VERSION` is a `string`.** The exported `VERSION` is typed `string` rather than the literal of
+  the release, so a caller's own types no longer change with every release. Its value is the same.
+  The package's npm homepage is now its page on docs.cosyte.com.
+  <!-- changesets: version-typed-string -->
 - **Every audit action in the help.** `pathways --help` and the command reference list every action
   `pathways audit --action` filters on, `batch`, `engine-start`, `engine-stop` and
   `unclean-shutdown` among them.

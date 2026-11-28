@@ -1,6 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -119,6 +127,28 @@ describe("the release workflow", () => {
     expect(release.on).toEqual({ push: { branches: ["main"] } });
     expect(release.permissions).toEqual({ contents: "read" });
     expect(Object.keys(release.jobs)).toEqual(["release", "image-version", "image-publish"]);
+  });
+
+  // Every caller of a shared workflow, in every workflow file, names the same published reference,
+  // by its full commit with the reference name beside it, so one rule set runs everywhere and the
+  // callers move together.
+  it("names one published reference in every caller of a shared workflow", () => {
+    const lines = readdirSync(".github/workflows")
+      .filter((file) => file.endsWith(".yml"))
+      .flatMap((file) => readFileSync(`.github/workflows/${file}`, "utf8").split("\n"))
+      .filter((line) => /^\s*uses: cosyte\/\.github\//.test(line));
+    expect(lines.length).toBeGreaterThan(1);
+    const pins = lines.map(
+      (line) =>
+        /^\s*uses: cosyte\/\.github\/\.github\/workflows\/[a-z-]+\.yml@([0-9a-f]{40}) # (workflows-\d{4}-\d{2}-\d{2}-([0-9a-f]{12}))$/.exec(
+          line,
+        ) ?? [],
+    );
+    for (const [, commit, , short] of pins) {
+      expect(commit, "uses a full commit and its reference name").toBeDefined();
+      expect(commit?.slice(0, 12)).toBe(short);
+    }
+    expect(new Set(pins.map(([, commit, name]) => `${commit} ${name}`)).size).toBe(1);
   });
 
   it("calls the shared release workflow at the same published commit as CI", () => {

@@ -7,7 +7,8 @@
  * on the commit that releases. The shared `cosyte-process sync-version` reads `src/index.ts`; ours
  * lives in `src/version.ts`, which the CLI and `pathways init` import without the whole package.
  *
- * The rules: exactly one `export const VERSION = "...";` line at column 0, so a declaration in a
+ * The rules: exactly one `export const VERSION: string = "...";` line at column 0 (typed `string`, so
+ * the release never becomes a literal type in callers' code), so a declaration in a
  * comment or a second copy can never be rewritten in place of the real one, and a rename refuses
  * rather than passing silently; the version is spliced in literally; an already-synced file is not
  * written. Reports name the file and the rule, never the file's text.
@@ -17,7 +18,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /** The one declaration form the sync rewrites. */
-const DECLARATION = /^export const VERSION = "([^"\n]*)";$/gm;
+const DECLARATION = /^export const VERSION: string = "([^"\n]*)";$/gm;
 
 /** A version Changesets can write, with nothing that would end the string literal. */
 const USABLE_VERSION = /^[0-9A-Za-z.+$&-]+$/;
@@ -34,8 +35,8 @@ export type Rewrite =
  *
  * @example
  * ```ts
- * rewriteVersion('export const VERSION = "0.0.0";\n', "0.1.0");
- * // => { ok: true, changed: true, text: 'export const VERSION = "0.1.0";\n' }
+ * rewriteVersion('export const VERSION: string = "0.0.0";\n', "0.1.0");
+ * // => { ok: true, changed: true, text: 'export const VERSION: string = "0.1.0";\n' }
  * ```
  */
 export function rewriteVersion(source: string, version: string): Rewrite {
@@ -44,16 +45,19 @@ export function rewriteVersion(source: string, version: string): Rewrite {
   }
   const found = [...source.matchAll(DECLARATION)];
   if (found.length === 0) {
-    return { ok: false, reason: 'found no `export const VERSION = "...";` line at column 0' };
+    return {
+      ok: false,
+      reason: 'found no `export const VERSION: string = "...";` line at column 0',
+    };
   }
   if (found.length > 1) {
     return {
       ok: false,
-      reason: `found ${String(found.length)} \`export const VERSION = "...";\` lines; expected exactly one`,
+      reason: `found ${String(found.length)} \`export const VERSION: string = "...";\` lines; expected exactly one`,
     };
   }
   if (found[0]?.[1] === version) return { ok: true, changed: false, text: source };
-  const text = source.replace(DECLARATION, () => `export const VERSION = "${version}";`);
+  const text = source.replace(DECLARATION, () => `export const VERSION: string = "${version}";`);
   return { ok: true, changed: true, text };
 }
 

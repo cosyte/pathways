@@ -1,22 +1,11 @@
-# What a WHOLE-TREE prettier glob must not rewrite.
+# What the whole-tree Prettier glob must not rewrite.
 #
-# The emitted `format` / `format:check` scripts are one `**/*.{ext,...}` glob rather than a list of
-# path patterns, so a directory added to this template is read by the formatter without anyone
-# remembering to widen a list. This file is the other half of that, and exactly ONE line in it is
-# load-bearing today.
-#
-# MEASURED, on a copy of an emitted tree carrying a built `dist/`, a `coverage/`, an installed
-# `node_modules/`, a `.pnpm-store/` and a `pnpm-lock.yaml`: with this file absent the whole-tree
-# glob reaches `pnpm-lock.yaml` and nothing else it should not. Prettier's default `--ignore-path`
-# is `[.gitignore, .prettierignore]` and the emitted `.gitignore` already carries every generated
-# and installed directory below. A lockfile is the one tool-owned file that is COMMITTED, so it is
-# the one a `.gitignore` can never cover, and reformatting it churns it on every `pnpm install`.
-#
-# The rest is stated rather than relied on: it says out loud what must never be reformatted if the
-# emitted `.gitignore` is ever narrowed. `.git/` is documentary too - prettier hard-skips `.git`,
-# measured by planting files inside it. The set is `hl7`'s plus `.pnpm-store/`; the other parser
-# repos that carry one do NOT agree with each other, and most carry none, so this is a choice of
-# reference rather than a fleet convention.
+# `format` and `format:check` read one `**/*.{ext,...}` glob (cosyte-process.config.json), so a new
+# directory is formatted without anyone widening a list, and this file is the other half of that.
+# Prettier also reads .gitignore, which already covers every generated and installed directory. The
+# lockfile is the one tool-owned file that is committed, so it is the line that matters today: a
+# reformatted lockfile churns on every `pnpm install`. The rest is listed so that a narrower
+# .gitignore never lets them be reformatted.
 
 # Lockfiles: tool-owned, committed, rewritten by the package manager on every install.
 pnpm-lock.yaml
@@ -38,3 +27,9 @@ node_modules/
 # comments in src/. Its --check compares the committed pages with what it writes, byte for byte, so
 # formatting them here would make the check fail on every run.
 docs-content/api/
+
+# The shared CI, release and mutation workflows check their tooling out inside the workspace for
+# the length of a job. Those checkouts are another repository's files, never formatted here.
+.cosyte-ci-tooling/
+.cosyte-mutation-tooling/
+.cosyte-release-tooling/

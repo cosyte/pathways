@@ -25,7 +25,7 @@ const hex = (text: string): Buffer => Buffer.from(text, "hex");
 const text = (value: string): Buffer => Buffer.from(value, "latin1");
 
 /** Synthetic order lines: no real patient, no real identifier. */
-const ORDER = (n: number): string => `ORDER|SYNTH-${String(n).padStart(4, "0")}|TEST PANEL`;
+const ORDER = (n: number): string => `ORDER|SYN-${String(n).padStart(4, "0")}|TEST PANEL`;
 
 interface Received {
   readonly body: string;

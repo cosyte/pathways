@@ -14,7 +14,7 @@
     "c-cda",
     "typescript"
   ],
-  "homepage": "https://github.com/cosyte/pathways#readme",
+  "homepage": "https://docs.cosyte.com/pathways",
   "bugs": {
     "url": "https://github.com/cosyte/pathways/issues"
   },
@@ -88,7 +88,7 @@
     "docs:examples": "tsx scripts/example-pages.ts",
     "check:docs-reference": "cosyte-docs-reference --check",
     "release": "changeset publish",
-    "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm attw",
     "prepare": "command -v simple-git-hooks >/dev/null 2>&1 && simple-git-hooks 1>&2 || true",
     "bench": "tsx scripts/bench.ts",
     "bench:reading": "cosyte-bench run --suite bench/pathways.bench.mjs --target dist/index.mjs",
