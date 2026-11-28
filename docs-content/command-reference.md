@@ -298,8 +298,9 @@ pathways audit [--action <name>] [--message <id>] [--channel <name>] [--since <t
 
 Reads the audit log, newest first. `--action` takes `search`, `view`, `content-view`, `replay`,
 `resend`, `clear`, `retention`, `config`, `lease-release`, `migrate`, `channel-pause`,
-`channel-resume`, `channel-stop`, `channel-halt`, `channel-reload`, `verify`, `bulk-replay`, `archive` or `node-forget`; `--message` takes a
-message id; the other options are as for `messages`.
+`channel-resume`, `channel-stop`, `channel-halt`, `channel-reload`, `verify`, `bulk-replay`,
+`archive`, `batch`, `node-forget`, `engine-start`, `engine-stop` or `unclean-shutdown`; `--message`
+takes a message id; the other options are as for `messages`.
 
 ## pathways rekey
 

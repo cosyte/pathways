@@ -7721,7 +7721,8 @@ A channel's message format, and so what its transform receives:
 - `ccda`: a C-CDA document, parsed with `@cosyte/ccda`;
 - `json`: any JSON, as `JSON.parse` reads it;
 - `text`: the body as a string, unparsed;
-- `csv`: delimited or fixed-width lines, as a table of rows.
+- `csv`: delimited or fixed-width lines, as a table of rows;
+- `xml`: an XML document, parsed.
 
 #### Example
 

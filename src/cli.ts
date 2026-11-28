@@ -312,8 +312,9 @@ Options:
                         replay, resend, clear, retention, config,
                         lease-release, migrate, channel-pause,
                         channel-resume, channel-stop, channel-halt,
-                        channel-reload, verify, bulk-replay, archive or
-                        node-forget
+                        channel-reload, verify, bulk-replay, archive,
+                        batch, node-forget, engine-start, engine-stop or
+                        unclean-shutdown
       --message <id>    audit: only entries about this message
       --encrypt-plaintext
                         rekey: also encrypt what was stored while encryption

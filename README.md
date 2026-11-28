@@ -27,6 +27,7 @@ version is 0.0.x, and a release may still change a key or an API, which its chan
 - [Quickstart](#quickstart)
 - [Why this exists](#why-this-exists)
 - [What the latest release ships](#what-the-latest-release-ships)
+- [In the next release](#in-the-next-release)
 - [Status](#status)
 - [Build from source](#build-from-source)
 - [Layout](#layout)
@@ -220,6 +221,17 @@ What follows is in 0.0.5, the version on npm:
   `pathways_oldest_pending_age_seconds` counts from it, so clearing a failed delivery no longer
   restarts the age of the same message's deliveries at other destinations. The health body waits
   at most 5 seconds on a database that hangs, and answers `storage: "unreachable"`.
+
+---
+
+## In the next release
+
+These are on `main` and land in the next release, not in 0.0.5:
+
+- **Every audit action in the help.** `pathways --help` and the command reference list every action
+  `pathways audit --action` filters on, `batch`, `engine-start`, `engine-stop` and
+  `unclean-shutdown` among them.
+  <!-- changesets: audit-action-help -->
 
 ---
 
