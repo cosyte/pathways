@@ -8,10 +8,9 @@
  * rest, and a secret provider), the ACK builder an MLLP source uses by default, which a custom one can
  * wrap, and a fake secret provider for tests. The engine itself runs through the `pathways` command.
  *
- * Nothing here loads the engine, the transports or a database driver: apart from `DeliveryRejected`,
- * `PassFailed`, `EncryptionError`, `SecretError`, `defaultAckBuilder`, `fakeSecretProvider`,
- * `LIFECYCLE_EVENTS`, `METRIC_FAMILIES`, `OPENMETRICS_CONTENT_TYPE` and `VERSION`, every export is a
- * type.
+ * Nothing here loads the engine, the transports or a database driver: every export is a type, a
+ * constant, an error class, or one of two small functions, `defaultAckBuilder` and
+ * `fakeSecretProvider`.
  */
 export { VERSION } from "./version.js";
 export type { Format } from "./config/schema.js";

@@ -54,8 +54,8 @@ route is caught by review, not by a check.
 
 Until `ghcr.io/cosyte/pathways` is public, pulling it can fail with an authentication error
 (`unauthorized` or `denied`): sign in first with `docker login ghcr.io`, or build the image
-locally. Before the first release no image is published yet, so build one from the clone, tagged as
-the version you set in `.env`, here the version on `main`:
+locally. To build one from the clone, tag it as the version you set in `.env`, here the version on
+`main`:
 
 ```bash
 docker build --tag "ghcr.io/cosyte/pathways:$(jq -r .version ../../package.json)" ../..
