@@ -28,9 +28,7 @@ import type { Transform } from "@cosyte/pathways";
 export default ((msg) => {
   // Admissions and registrations go on; everything else is filtered out.
   if (!msg.is("ADT^A01") && !msg.is("ADT^A04")) return null;
-  msg.setField("MSH.5", "LAB");
-  msg.setField("MSH.6", "SYNTHHOSP");
-  return msg;
+  return msg.withField("MSH.5", "LAB").withField("MSH.6", "SYNTHHOSP");
 }) satisfies Transform;
 ```
 
@@ -165,15 +163,15 @@ async function loinc(): Promise<Record<string, string>> {
 export default (async (msg) => {
   table ??= loinc();
   const codes = await table;
+  let out = msg;
   for (let i = 0; i < msg.parts("OBX").length; i += 1) {
     const local = msg.get(`OBX[${i}].3.1`);
     const code = local === undefined ? undefined : codes[local];
     // An unknown code fails the message rather than sending a result the EHR cannot file.
     if (code === undefined) throw new Error("an OBX-3 code is not in codes.json");
-    msg.setField(`OBX[${i}].3.1`, code);
-    msg.setField(`OBX[${i}].3.3`, "LN");
+    out = out.withField(`OBX[${i}].3.1`, code).withField(`OBX[${i}].3.3`, "LN");
   }
-  return msg;
+  return out;
 }) satisfies Transform;
 ```
 
@@ -213,8 +211,7 @@ export const onStop: OnStop = () => {
 export default ((msg) => {
   const local = msg.get("OBX.3.1");
   const code = local === undefined ? undefined : codes[local];
-  if (code !== undefined) msg.setField("OBX.3.1", code);
-  return msg;
+  return code === undefined ? msg : msg.withField("OBX.3.1", code);
 }) satisfies Transform;
 ```
 

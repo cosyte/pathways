@@ -217,7 +217,7 @@ describe("an MLLP channel", () => {
       channel: "adt",
       status: "failed",
       state: "failed",
-      error: "inbound: NO_MSH_SEGMENT",
+      error: "inbound: HL7_NO_MSH_SEGMENT",
       duplicateOf: null,
     });
     expect(receiver.received).toEqual([]);
@@ -228,7 +228,7 @@ describe("an MLLP channel", () => {
       expect.objectContaining({
         event: "mllp-unreadable",
         channel: "adt",
-        problem: "NO_MSH_SEGMENT",
+        problem: "HL7_NO_MSH_SEGMENT",
       }),
     );
   });

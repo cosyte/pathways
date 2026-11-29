@@ -220,7 +220,7 @@ describe("an HTTP channel in the engine", () => {
         event: "http-unreadable",
         channel: "adt",
         message: 2,
-        problem: "NO_MSH_SEGMENT",
+        problem: "HL7_NO_MSH_SEGMENT",
       }),
     );
     expect(lines.join("")).not.toContain("TEST000001");

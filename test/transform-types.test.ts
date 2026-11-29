@@ -36,8 +36,7 @@ async function run<In, Out>(
 /** A plain HL7 v2 route, unchanged: `Transform` still means HL7 v2. */
 const routeA01 = ((msg) => {
   if (!msg.is("ADT^A01")) return null;
-  msg.setField("MSH.5", "LAB");
-  return msg;
+  return msg.withField("MSH.5", "LAB");
 }) satisfies Transform;
 
 /** A FHIR transform, typed from the format name. The model is immutable, so it returns a new one. */

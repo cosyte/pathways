@@ -61,7 +61,7 @@ async function measure(encrypted: boolean): Promise<number> {
     );
     await writeFile(
       join(root, "channels/adt/transform.ts"),
-      "export default (msg: { setField(p: string, v: string): void }) => { msg.setField('MSH.5', 'LAB'); return msg; };\n",
+      "export default (msg: { withField(p: string, v: string): unknown }) => msg.withField('MSH.5', 'LAB');\n",
     );
     await mkdir(join(root, "data/in"), { recursive: true });
     for (let n = 0; n < count; n += 1)

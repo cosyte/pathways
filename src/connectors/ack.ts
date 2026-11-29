@@ -54,7 +54,7 @@ export interface AckRequest {
   readonly reason: AckReason;
   /**
    * For an `unreadable` message, what was wrong, as a stable code: one of `@cosyte/hl7`'s parse
-   * codes (such as `NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or
+   * codes (such as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or
    * `MLLP_TRAILING_BYTES`.
    */
   readonly problem: string | undefined;
@@ -85,8 +85,7 @@ export interface AckRequest {
  * import { parseHL7 } from "@cosyte/hl7";
  *
  * export default ((request) => {
- *   const ack = parseHL7(Buffer.from(defaultAckBuilder(request)));
- *   ack.setField("MSH.3", "PATHWAYS");
+ *   const ack = parseHL7(Buffer.from(defaultAckBuilder(request))).withField("MSH.3", "PATHWAYS");
  *   return Buffer.from(ack.toString());
  * }) satisfies AckBuilder;
  * ```

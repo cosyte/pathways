@@ -66,7 +66,7 @@ export const BATCH_CODES = {
 /**
  * One piece of a batch: its place in the batch, from 0, and its bytes, in a buffer of its own. A
  * piece that could not be read (an HL7 message `@cosyte/hl7` fails to parse) carries no bytes and
- * the code it failed with, such as `NO_MSH_SEGMENT`.
+ * the code it failed with, such as `HL7_NO_MSH_SEGMENT`.
  */
 export interface Piece {
   readonly index: number;
@@ -93,7 +93,7 @@ export interface BatchResult {
   readonly failed: number;
   /** The pieces the store held already, from an earlier run or an earlier request with the key. */
   readonly duplicates: number;
-  /** The envelope's warning codes, such as `BATCH_COUNT_MISMATCH`, each once. */
+  /** The envelope's warning codes, such as `HL7_BATCH_COUNT_MISMATCH`, each once. */
   readonly warnings: readonly string[];
 }
 
@@ -272,7 +272,7 @@ const ENVELOPE_HEAD = 256;
  * ```ts
  * const check = new EnvelopeCheck();
  * for await (const chunk of chunks) check.push(chunk);
- * check.end(); // [] when complete, or codes such as ["BATCH_MISSING_TRAILER"]
+ * check.end(); // [] when complete, or codes such as ["HL7_BATCH_MISSING_TRAILER"]
  * ```
  */
 export class EnvelopeCheck {
@@ -362,12 +362,12 @@ export class EnvelopeCheck {
     if (count !== undefined) {
       if (this.pending > 0 || this.batchOpen) {
         if (typeof count === "number" && count !== this.pending) {
-          this.codes.add("BATCH_COUNT_MISMATCH");
+          this.codes.add("HL7_BATCH_COUNT_MISMATCH");
         }
         this.batches += 1;
       }
     } else if (this.batchOpen) {
-      this.codes.add("BATCH_MISSING_TRAILER");
+      this.codes.add("HL7_BATCH_MISSING_TRAILER");
       this.batches += 1;
     }
     this.pending = 0;
@@ -379,10 +379,10 @@ export class EnvelopeCheck {
     this.finishBatch(undefined);
     if (count !== undefined) {
       if (typeof count === "number" && count !== this.batches) {
-        this.codes.add("BATCH_COUNT_MISMATCH");
+        this.codes.add("HL7_BATCH_COUNT_MISMATCH");
       }
     } else if (this.fileOpen) {
-      this.codes.add("BATCH_MISSING_TRAILER");
+      this.codes.add("HL7_BATCH_MISSING_TRAILER");
     }
     this.fileOpen = false;
     this.batches = 0;

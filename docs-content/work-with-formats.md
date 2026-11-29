@@ -15,7 +15,7 @@ message is now written in the character set its MSH-18 declares, and a blank MSH
 message that arrives with non-ASCII bytes and a blank MSH-18 (Latin-1 from a sender that does not
 declare it, say) still leaves byte for byte when nothing changes it. But when the transform edits
 any field in a segment that holds such a byte, even with ASCII text, the output now fails with
-`UNENCODABLE_CHARACTER`, where 0.0.3 sent it re-encoded as UTF-8. Such a channel fails every such
+`HL7_ENCODE_UNENCODABLE_CHARACTER`, where 0.0.3 sent it re-encoded as UTF-8. Such a channel fails every such
 message until the sender declares MSH-18, or the channel names the set to assume with
 [`hl7v2: { assumeCharset }`](#character-sets-in-hl7-v2). Setting MSH-18 inside the transform does not
 help: a message read this way holds the bytes as they arrived and cannot be moved to another set.
@@ -37,7 +37,7 @@ number that a JavaScript number cannot hold exactly (a long id, say) fails with 
 rather than being rounded; use `text` to pass it through untouched.
 
 A message that does not parse is marked failed with the parser's stable code, such as
-`NO_MSH_SEGMENT` or `X12_NO_ISA_HEADER`, and the transform never sees it.
+`HL7_NO_MSH_SEGMENT` or `X12_NO_ISA_HEADER`, and the transform never sees it.
 
 An HL7 v2 body is one message. A body that holds a second message (a later `MSH`, `FHS` or `BHS`
 segment, in any case, after any line ending, behind or inside its id any bytes that are not
@@ -83,7 +83,7 @@ as it arrived. Pathways never guesses a set from the bytes. Pathways 0.0.3 and e
 `Hl7Message` as UTF-8, whatever MSH-18 said.
 
 A character the set has no byte for is never sent with a substitute: the output fails with
-`UNENCODABLE_CHARACTER`, and the error names the segment, the field and the set, never the field's
+`HL7_ENCODE_UNENCODABLE_CHARACTER`, and the error names the segment, the field and the set, never the field's
 text. That happens in two cases:
 
 - the transform writes a character the declared set cannot hold, such as a euro sign in a message

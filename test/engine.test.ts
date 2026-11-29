@@ -501,8 +501,13 @@ describe("retryDelay and storedFailure", () => {
 
   it("keeps stage, name, code and location ahead of the error's own text", () => {
     expect(
-      storedFailure({ kind: "parse", name: "Hl7ParseError", code: "NO_MSH_SEGMENT", detail: "x" }),
-    ).toBe("parse: Hl7ParseError NO_MSH_SEGMENT: x");
+      storedFailure({
+        kind: "parse",
+        name: "Hl7ParseError",
+        code: "HL7_NO_MSH_SEGMENT",
+        detail: "x",
+      }),
+    ).toBe("parse: Hl7ParseError HL7_NO_MSH_SEGMENT: x");
     expect(
       storedFailure({
         kind: "transform",

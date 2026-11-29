@@ -119,10 +119,8 @@ function describeMessage(format: WorkerFormat, message: unknown): unknown {
 }
 
 const passThrough: TransformFunction = (message) => [message];
-const addressToLab: TransformFunction = (message) => {
-  (message as { setField(path: string, value: string): void }).setField("MSH.5", "LAB");
-  return message;
-};
+const addressToLab: TransformFunction = (message) =>
+  (message as { withField(path: string, value: string): unknown }).withField("MSH.5", "LAB");
 
 describe("output equivalence", () => {
   it("has a corpus of a few hundred inputs, in every format", () => {
@@ -211,10 +209,8 @@ describe("output equivalence", () => {
       const records = new Map<string, unknown>();
       const formats = [...new Set(CORPUS.map((entry) => entry.format))].sort();
       const transform = [
-        "export default (msg: { setField(path: string, value: string): void }) => {",
-        '  msg.setField("MSH.5", "LAB");',
-        "  return msg;",
-        "};",
+        "export default (msg: { withField(path: string, value: string): unknown }) =>",
+        '  msg.withField("MSH.5", "LAB");',
         "",
       ].join("\n");
       for (const format of formats) {

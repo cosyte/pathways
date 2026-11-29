@@ -63,9 +63,9 @@ const identity: TransformFunction = (message) => message;
  * letter, as the Latin-1 bytes a sender would send.
  */
 function latin1Adt(): Uint8Array {
-  const message = generateAdt({ seed: 21, trigger: "A01" });
-  message.setField("MSH.18", "8859/1");
-  message.setField("PID.5.1", "TESTPATIENTÉ");
+  const message = generateAdt({ seed: 21, trigger: "A01" })
+    .withField("MSH.18", "8859/1")
+    .withField("PID.5.1", "TESTPATIENTÉ");
   return new Uint8Array(Buffer.from(message.toString(), "latin1"));
 }
 
@@ -74,9 +74,9 @@ function latin1Adt(): Uint8Array {
  * byte (0xc5): a sender that sends Latin-1 and does not declare it.
  */
 function undeclaredLatin1Adt(): Uint8Array {
-  const message = generateAdt({ seed: 23, trigger: "A01" });
-  message.setField("MSH.18", "");
-  message.setField("PID.5.2", "ÅLPHA");
+  const message = generateAdt({ seed: 23, trigger: "A01" })
+    .withField("MSH.18", "")
+    .withField("PID.5.2", "ÅLPHA");
   return new Uint8Array(Buffer.from(message.toString(), "latin1"));
 }
 
@@ -155,9 +155,9 @@ describe("decode and encode", () => {
 
   it("keeps each library's error code when a body will not parse", async () => {
     const cases: [WorkerFormat, string, string][] = [
-      ["hl7v2", "not hl7", "NO_MSH_SEGMENT"],
-      ["fhir", "[]", "MALFORMED_JSON"],
-      ["fhir", "{", "MALFORMED_JSON"],
+      ["hl7v2", "not hl7", "HL7_NO_MSH_SEGMENT"],
+      ["fhir", "[]", "FHIR_MALFORMED_JSON"],
+      ["fhir", "{", "FHIR_MALFORMED_JSON"],
       ["x12", "", "X12_EMPTY_INPUT"],
       ["x12", "ISA*", "X12_ISA_TOO_SHORT"],
       [
@@ -287,8 +287,7 @@ describe("decode and encode", () => {
     expect(Buffer.from(out ?? []).equals(Buffer.from(body))).toBe(true);
     // A message the transform changed is written in the declared set too.
     const edit: TransformFunction = (message) => {
-      (message as Hl7Message).setField("MSH.5", "LAB2");
-      return message;
+      return (message as Hl7Message).withField("MSH.5", "LAB2");
     };
     const [edited] = await runTransform(edit, "hl7v2", body);
     expect(Buffer.from(edited ?? []).toString("latin1")).toContain("|LAB2|");
@@ -298,22 +297,20 @@ describe("decode and encode", () => {
 
   it("fails the output on a character the declared set cannot hold, naming no field text", async () => {
     const edit: TransformFunction = (message) => {
-      (message as Hl7Message).setField("PID.5.2", "EURO€NAME");
-      return message;
+      return (message as Hl7Message).withField("PID.5.2", "EURO€NAME");
     };
     const failure = await failureOf(runTransform(edit, "hl7v2", latin1Adt()));
     expect(failure).toMatchObject({
       kind: "output",
       name: "Hl7EncodeError",
-      code: "UNENCODABLE_CHARACTER",
+      code: "HL7_ENCODE_UNENCODABLE_CHARACTER",
     });
     expect(failure.detail).not.toMatch(/EURO|NAME|€|TESTPAT/);
   });
 
   describe("a message with MSH-18 blank and non-ASCII bytes", () => {
     const setPid3: TransformFunction = (message) => {
-      (message as Hl7Message).setField("PID.3.1", "TEST2");
-      return message;
+      return (message as Hl7Message).withField("PID.3.1", "TEST2");
     };
     const assumeLatin1 = { hl7v2: { assumeCharset: "8859/1" } } as const;
     /** The segment of `body` that starts with `name`, as bytes. */
@@ -326,7 +323,7 @@ describe("decode and encode", () => {
 
     it("fails an edit to a segment holding such a byte without the setting, naming it", async () => {
       const failure = await failureOf(runTransform(setPid3, "hl7v2", undeclaredLatin1Adt()));
-      expect(failure).toMatchObject({ kind: "output", code: "UNENCODABLE_CHARACTER" });
+      expect(failure).toMatchObject({ kind: "output", code: "HL7_ENCODE_UNENCODABLE_CHARACTER" });
       expect(failure.detail).toContain("MSH-18 is blank");
       expect(failure.detail).toContain("hl7v2.assumeCharset");
       expect(failure.detail).not.toMatch(/LPHA|TESTPAT|TEST2/);
@@ -351,21 +348,20 @@ describe("decode and encode", () => {
 
     it("with hl7v2.assumeCharset 8859/1, still refuses a character Latin-1 has no byte for", async () => {
       const euro: TransformFunction = (message) => {
-        (message as Hl7Message).setField("PID.5.2", "EURO€NAME");
-        return message;
+        return (message as Hl7Message).withField("PID.5.2", "EURO€NAME");
       };
       const failure = await failureOf(
         runTransform(euro, "hl7v2", undeclaredLatin1Adt(), undefined, assumeLatin1),
       );
-      expect(failure).toMatchObject({ kind: "output", code: "UNENCODABLE_CHARACTER" });
+      expect(failure).toMatchObject({ kind: "output", code: "HL7_ENCODE_UNENCODABLE_CHARACTER" });
       expect(failure.detail).toContain('"8859/1"');
       expect(failure.detail).not.toMatch(/EURO|NAME|€|LPHA|assumeCharset/);
     });
 
     it("with the setting, still reads and writes a declared MSH-18 in its own set", async () => {
-      const message = generateAdt({ seed: 22, trigger: "A01" });
-      message.setField("MSH.18", "UNICODE UTF-8");
-      message.setField("PID.5.1", "TESTPATIENTÉ");
+      const message = generateAdt({ seed: 22, trigger: "A01" })
+        .withField("MSH.18", "UNICODE UTF-8")
+        .withField("PID.5.1", "TESTPATIENTÉ");
       const body = bytes(message.toString());
       const [edited] = await runTransform(setPid3, "hl7v2", body, undefined, assumeLatin1);
       // E-acute stays two UTF-8 bytes: the assumed set applies to a blank MSH-18 only.
@@ -378,7 +374,7 @@ describe("decode and encode", () => {
     const shadowed = '{"resourceType":"Patient","active":true,"active":false}';
     expect(await failureOf(runTransform(identity, "fhir", bytes(shadowed)))).toMatchObject({
       kind: "output",
-      code: "UNSERIALIZABLE_SHADOWED_PROPERTY",
+      code: "FHIR_UNSERIALIZABLE_SHADOWED_PROPERTY",
     });
   });
 });
@@ -386,8 +382,7 @@ describe("decode and encode", () => {
 describe("runTransform", () => {
   it("runs a message through and serializes what comes back", async () => {
     const edit: TransformFunction = (message) => {
-      (message as Hl7Message).setField("MSH.5", "LAB2");
-      return message;
+      return (message as Hl7Message).withField("MSH.5", "LAB2");
     };
     const [out] = await runTransform(edit, "hl7v2", bytes(ADT_A01));
     expect(text(out)).toContain("|LAB2|");
@@ -413,7 +408,7 @@ describe("runTransform", () => {
   it("names the stage that failed", async () => {
     expect(await failureOf(runTransform(identity, "hl7v2", bytes("not hl7")))).toMatchObject({
       kind: "parse",
-      code: "NO_MSH_SEGMENT",
+      code: "HL7_NO_MSH_SEGMENT",
     });
     const thrown = await failureOf(
       runTransform(

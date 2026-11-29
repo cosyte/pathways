@@ -376,7 +376,7 @@ nothing, the message's pass id, which no command can look up.
 > `readonly` **problem**: `string` \| `undefined`
 
 For an `unreadable` message, what was wrong, as a stable code: one of `@cosyte/hl7`'s parse
-codes (such as `NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or
+codes (such as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or
 `MLLP_TRAILING_BYTES`.
 
 ##### reason
@@ -949,7 +949,7 @@ The pieces stored as new messages that are not failed.
 
 > `readonly` **warnings**: readonly `string`[]
 
-The envelope's warning codes, such as `BATCH_COUNT_MISMATCH`, each once.
+The envelope's warning codes, such as `HL7_BATCH_COUNT_MISMATCH`, each once.
 
 ***
 
@@ -5290,7 +5290,7 @@ What a source can tell the engine about a message it hands over. Every field is 
 
 ```ts
 await sink.receive(body, { duplicateKey: `${sender}|${controlId}` });
-await sink.receive(body, { failure: "inbound: NO_MSH_SEGMENT" });
+await sink.receive(body, { failure: "inbound: HL7_NO_MSH_SEGMENT" });
 await sink.receive(body, { idempotencyKey: `queue|${deliveryTag}` });
 await sink.receive(body, { idempotencyKey: `queue|${deliveryTag}`, resumed: true });
 await sink.receive(body, { source: { queue: "inbound", deliveryTag } });
@@ -7096,7 +7096,7 @@ The channel's name.
 
 > `readonly` **code**: `string` \| `undefined`
 
-The error's code, when it has one, such as a parser's `NO_MSH_SEGMENT`.
+The error's code, when it has one, such as a parser's `HL7_NO_MSH_SEGMENT`.
 
 ##### kind
 
@@ -7219,8 +7219,7 @@ import { defaultAckBuilder, type AckBuilder } from "@cosyte/pathways";
 import { parseHL7 } from "@cosyte/hl7";
 
 export default ((request) => {
-  const ack = parseHL7(Buffer.from(defaultAckBuilder(request)));
-  ack.setField("MSH.3", "PATHWAYS");
+  const ack = parseHL7(Buffer.from(defaultAckBuilder(request))).withField("MSH.3", "PATHWAYS");
   return Buffer.from(ack.toString());
 }) satisfies AckBuilder;
 ```
@@ -8637,8 +8636,7 @@ import type { Transform } from "@cosyte/pathways";
 
 export default ((msg) => {
   if (!msg.is("ADT^A01")) return null;
-  msg.setField("MSH.5", "LAB");
-  return msg;
+  return msg.withField("MSH.5", "LAB");
 }) satisfies Transform;
 ```
 

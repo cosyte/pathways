@@ -131,7 +131,7 @@ describe("A channel whose file source reads batches", () => {
     const errors = await Promise.all(
       failed.items.map(async (summary) => (await store.message(summary.id))?.error),
     );
-    expect(errors.sort()).toEqual(["batch: BATCH_EMPTY", "batch: NO_MSH_SEGMENT"]);
+    expect(errors.sort()).toEqual(["batch: BATCH_EMPTY", "batch: HL7_NO_MSH_SEGMENT"]);
     for (const message of failed.items) expect(message.size).toBe(0);
     const audit = await store.auditEntries({ action: "batch", limit: 10 });
     expect(audit.items.map((entry) => [entry.outcome, entry.detail])).toEqual(
@@ -164,7 +164,11 @@ describe("A batch whose audit entry cannot be written", () => {
     const events = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
     expect(events).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ event: "batch", warnings: "BATCH_COUNT_MISMATCH", pieces: 1 }),
+        expect.objectContaining({
+          event: "batch",
+          warnings: "HL7_BATCH_COUNT_MISMATCH",
+          pieces: 1,
+        }),
         expect.objectContaining({ event: "batch-audit-failed", channel: "adt" }),
       ]),
     );
@@ -334,7 +338,9 @@ destinations:
       out: (line) => out.push(line),
     });
     expect(out).toEqual([
-      expect.stringMatching(/^FAIL adt\/tests\/feed\.hl7: piece 2 could not be read \([A-Z_]+\)$/),
+      expect.stringMatching(
+        /^FAIL adt\/tests\/feed\.hl7: piece 2 could not be read \(HL7_[A-Z0-9_]+\)$/,
+      ),
     ]);
   });
 });

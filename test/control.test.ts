@@ -534,11 +534,9 @@ destinations:
   const settings = (facility: string): string =>
     `${KEYS}defaults:\n  pollInterval: 20ms\nconfig: { facility: ${facility} }\n`;
   const FACILITY = `
-interface Msg { setField(path: string, value: string): void }
-export default (msg: Msg, ctx: { config: Record<string, unknown> }): Msg => {
-  msg.setField("MSH.5", String(ctx.config["facility"]));
-  return msg;
-};
+interface Msg { withField(path: string, value: string): Msg }
+export default (msg: Msg, ctx: { config: Record<string, unknown> }): Msg =>
+  msg.withField("MSH.5", String(ctx.config["facility"]));
 `;
 
   async function project(transform = LAB_TRANSFORM): Promise<string> {

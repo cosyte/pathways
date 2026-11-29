@@ -217,7 +217,7 @@ a tcp destination's framing cannot carry.
 ## MLLP problem codes
 
 When an MLLP source stores a message as failed, the reason is one of `@cosyte/hl7`'s parse codes (such
-as `NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or `MLLP_TRAILING_BYTES`. An ACK builder
+as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or `MLLP_TRAILING_BYTES`. An ACK builder
 receives it as `problem`. `MULTIPLE_MESSAGES` means the frame held a second message header (`MSH`,
 `FHS` or `BHS`, in any case, behind or inside the id any bytes that are not printable ASCII, or a
 whole header such as `MSH|^~\&|` anywhere on a line): a frame is one message. On an `hl7v2` channel the engine stores a body from any other source that holds
@@ -240,7 +240,7 @@ Besides the operating system's codes (`EACCES`, `EEXIST` and the like), a `sourc
 A file source with `batch:` sets a file aside with the `reason` `batch-too-large`, `batch-empty` or
 `batch-incomplete`, and stores it as a failed message with the error `batch: BATCH_FILE_TOO_LARGE`,
 `batch: BATCH_EMPTY` or `batch: BATCH_INCOMPLETE`. A piece of an HL7 batch that cannot be read is
-stored as failed with `batch: ` and the parser's code, such as `batch: NO_MSH_SEGMENT`. An HTTP
+stored as failed with `batch: ` and the parser's code, such as `batch: HL7_NO_MSH_SEGMENT`. An HTTP
 source with `batch:` answers 422 with `BATCH_EMPTY`, `BATCH_INCOMPLETE`, or `BATCH_KEY_REUSED` for an
 `Idempotency-Key` used before for another body, and stores nothing.
 

@@ -93,13 +93,13 @@ describe("splitPieces", () => {
 
   it("yields a piece HL7 cannot read with its code and no bytes, and goes on", async () => {
     const { bodies, failures } = await cut(`PID|1||TEST000009\r${adt(3)}`, { split: "hl7" });
-    expect(failures).toEqual(["NO_MSH_SEGMENT", undefined]);
+    expect(failures).toEqual(["HL7_NO_MSH_SEGMENT", undefined]);
     expect(bodies).toEqual(["", adt(3)]);
   });
 
   it("says when the last HL7 message is cut off", async () => {
     const { warnings } = await cut(adt(4).slice(0, -1), { split: "hl7" });
-    expect(warnings).toEqual(["UNTERMINATED_STREAM_MESSAGE"]);
+    expect(warnings).toEqual(["HL7_UNTERMINATED_STREAM_MESSAGE"]);
   });
 });
 
@@ -121,8 +121,10 @@ describe("EnvelopeCheck", () => {
   });
 
   it("finds a missing trailer", () => {
-    expect(envelope(`BHS|^~\\&\r${adt(1)}`)).toEqual(["BATCH_MISSING_TRAILER"]);
-    expect(envelope(`FHS|^~\\&\rBHS|^~\\&\r${adt(1)}BTS|1\r`)).toEqual(["BATCH_MISSING_TRAILER"]);
+    expect(envelope(`BHS|^~\\&\r${adt(1)}`)).toEqual(["HL7_BATCH_MISSING_TRAILER"]);
+    expect(envelope(`FHS|^~\\&\rBHS|^~\\&\r${adt(1)}BTS|1\r`)).toEqual([
+      "HL7_BATCH_MISSING_TRAILER",
+    ]);
   });
 
   it("passes over what it cannot check: a lone trailer, one with no field, a count too large", () => {
@@ -135,13 +137,13 @@ describe("EnvelopeCheck", () => {
     const framed = `BHS|^~\\&\r\u000b${adt(1).slice(0, -1)}\u001c\rBTS|1\r`;
     expect(envelope(framed)).toEqual([]);
     const long = `BHS|^~\\&\r${adt(1)}OBX|1|TX|||${"x".repeat(400)}\rBTS|2\r`;
-    expect(envelope(long)).toEqual(["BATCH_COUNT_MISMATCH"]);
+    expect(envelope(long)).toEqual(["HL7_BATCH_COUNT_MISMATCH"]);
   });
 
   it("finds a count that does not match", () => {
-    expect(envelope(`BHS|^~\\&\r${adt(1)}BTS|2\r`)).toEqual(["BATCH_COUNT_MISMATCH"]);
+    expect(envelope(`BHS|^~\\&\r${adt(1)}BTS|2\r`)).toEqual(["HL7_BATCH_COUNT_MISMATCH"]);
     expect(envelope(`FHS|^~\\&\rBHS|^~\\&\r${adt(1)}BTS|1\rFTS|2\r`)).toEqual([
-      "BATCH_COUNT_MISMATCH",
+      "HL7_BATCH_COUNT_MISMATCH",
     ]);
   });
 });
@@ -318,7 +320,7 @@ describe("A file source with batch", () => {
     const { sink, handed, results } = batchSink();
     await new FileSource({ dir, channel, minAgeMs: 0, batch: { split: "hl7" } }).poll(sink);
     expect(handed.map((piece) => [piece.body, piece.failure])).toEqual([
-      ["", "batch: NO_MSH_SEGMENT"],
+      ["", "batch: HL7_NO_MSH_SEGMENT"],
       [adt(5), undefined],
     ]);
     expect(handed[0]?.source).toBeUndefined();
@@ -391,7 +393,10 @@ describe("A file source with batch", () => {
     await source.poll(sink);
     expect(handed.map((piece) => piece.failure)).toEqual(["batch: BATCH_INCOMPLETE"]);
     expect(results[0]).toEqual(
-      expect.objectContaining({ code: "BATCH_INCOMPLETE", warnings: ["BATCH_MISSING_TRAILER"] }),
+      expect.objectContaining({
+        code: "BATCH_INCOMPLETE",
+        warnings: ["HL7_BATCH_MISSING_TRAILER"],
+      }),
     );
   });
 
@@ -406,7 +411,7 @@ describe("A file source with batch", () => {
       batch: { split: "hl7", onIncomplete: "accept" },
     }).poll(sink);
     expect(handed.map((piece) => piece.body)).toEqual([adt(1)]);
-    expect(results[0]?.warnings).toEqual(["BATCH_COUNT_MISMATCH"]);
+    expect(results[0]?.warnings).toEqual(["HL7_BATCH_COUNT_MISMATCH"]);
   });
 
   it("fails an incomplete HL7 batch at once with fail", async () => {

@@ -1085,6 +1085,6 @@ describe("the v2 XML example's messages and transform", () => {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(Hl7XmlError);
-    expect((thrown as Hl7XmlError).code).toBe("DATA_TYPE_UNKNOWN");
+    expect((thrown as Hl7XmlError).code).toBe("HL7_XML_DATA_TYPE_UNKNOWN");
   });
 });

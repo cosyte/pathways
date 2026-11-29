@@ -265,7 +265,7 @@ describe("a channel that stores nothing", () => {
     const dropped = await sink.receive(text("drop"));
     expect(dropped).toBeGreaterThan(id);
     expect(
-      await sink.receive(text("unread"), { failure: "inbound: NO_MSH_SEGMENT" }),
+      await sink.receive(text("unread"), { failure: "inbound: HL7_NO_MSH_SEGMENT" }),
     ).toBeGreaterThan(dropped);
 
     // Nothing of any message is stored.

@@ -24,9 +24,9 @@ const ANSWERS = ["AA", "AE", "AR", "other-id"] as const;
 type Answer = (typeof ANSWERS)[number];
 
 /**
- * The ACK message structure, as the HL7 v2.5 standard gives it. @cosyte/hl7 ships group tables for
- * ORU_R01 only, so the writer is given this one: an ACK has no groups, and the table also makes the
- * writer refuse a segment that has no place in it.
+ * The ACK message structure, as the HL7 v2.5 standard gives it. @cosyte/hl7 ships no group table,
+ * so the writer is given this one: an ACK has no groups, and the table also makes the writer refuse
+ * a segment that has no place in it.
  */
 const ACK_STRUCTURE: XmlMessageStructure = {
   structure: "ACK",
@@ -60,8 +60,8 @@ mkdirSync(OUT, { recursive: true });
 /** The XML acknowledgement to the message in `body`, with the answer `answer`. */
 function acknowledge(body: string, answer: Answer): string {
   const message = parseHL7Xml(body);
-  const ack = buildAck(message, { code: answer === "other-id" ? "AA" : answer });
-  if (answer === "other-id") ack.setField("MSA.2", "SYN-OTHER-0001");
+  const built = buildAck(message, { code: answer === "other-id" ? "AA" : answer });
+  const ack = answer === "other-id" ? built.withField("MSA.2", "SYN-OTHER-0001") : built;
   return toHl7Xml(ack, { dataTypes: ACK_DATA_TYPES, groups: ACK_STRUCTURE });
 }
 

@@ -1,7 +1,7 @@
 // Writes each veterinary lab result (ORU^R01) in the HL7 v2 XML encoding with @cosyte/hl7's
 // writer, and filters every other message out. The HTTP destination POSTs the document and settles
 // the delivery by the XML acknowledgement the service answers with.
-import { toHl7Xml, XML_GROUP_TABLES } from "@cosyte/hl7";
+import { toHl7Xml, type XmlMessageStructure } from "@cosyte/hl7";
 import type { Transform } from "@cosyte/pathways";
 
 /**
@@ -45,17 +45,34 @@ const DATA_TYPES: Readonly<Record<string, string>> = {
   "OBX.14": "TS",
 };
 
+/**
+ * The groups the XML encoding places these results' segments in (ORU_R01.REPORT and the rest). The
+ * names and their order come from the receiver's schema, and @cosyte/hl7 ships none, so the writer
+ * is given them here. These are this example's own, made up for it and not a copy of any published
+ * structure: write yours from your receiver's schema. A segment with no place in them is refused.
+ */
+const GROUPS: XmlMessageStructure = {
+  structure: "ORU_R01",
+  items: [
+    "MSH",
+    {
+      group: "REPORT+",
+      items: [
+        "PID",
+        "NK1*",
+        { group: "ORDER+", items: ["OBR", { group: "RESULT*", items: ["OBX"] }] },
+      ],
+    },
+  ],
+};
+
 export default ((msg) => {
   if (!msg.is("ORU^R01")) return null;
 
-  // The XML encoding places the segments in the message structure's groups
-  // (ORU_R01.PATIENT_RESULT and the rest), whose names come from each version's published schema.
-  // @cosyte/hl7 ships them for ORU_R01 in v2.5, which these results are. For another version or
-  // structure, pass the table your receiver's schema gives as groups, the way scripts/lab.ts passes
-  // the ACK's: this transform fails such a result rather than guess its groups.
-  const groups = XML_GROUP_TABLES[msg.version ?? ""]?.["ORU_R01"];
-  if (groups === undefined) {
+  // The groups above are for the v2.5 results this example sends. For another version, pass the
+  // table your receiver's schema gives for it: this transform fails such a result rather than guess.
+  if (msg.version !== "2.5") {
     throw new Error("no ORU_R01 group table for this result's HL7 version (MSH-12)");
   }
-  return toHl7Xml(msg, { dataTypes: DATA_TYPES, groups });
+  return toHl7Xml(msg, { dataTypes: DATA_TYPES, groups: GROUPS });
 }) satisfies Transform;
