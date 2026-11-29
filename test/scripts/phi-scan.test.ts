@@ -18,7 +18,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -55,7 +55,9 @@ function scan(name: string, content: string): RunResult {
 }
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "phi-scan-"));
+  // The scan refuses a path that passes through a symbolic link, and the system's temporary folder
+  // is one on macOS (/var links to /private/var), so the files are named by the real path.
+  dir = mkdtempSync(join(realpathSync(tmpdir()), "phi-scan-"));
 });
 
 afterAll(() => {
@@ -155,6 +157,15 @@ function committedAllowList(): AllowList {
     dobs: new Set(),
     ids: new Set(),
     emailDomains: new Set(),
+    addresses: new Set(),
+    cities: new Set(),
+    zips: new Set(),
+    phones: new Set(),
+    emails: new Set(),
+    fileEmails: new Map(),
+    personNames: new Set(),
+    personNamePrefixes: new Set(),
+    dates: new Set(),
   };
   for (const line of readFileSync(join(REPO_ROOT, "scripts", "phi-allow-list.txt"), "utf8").split(
     /\r?\n/,
@@ -174,6 +185,15 @@ const EMPTY: AllowList = {
   dobs: new Set(),
   ids: new Set(),
   emailDomains: new Set(),
+  addresses: new Set(),
+  cities: new Set(),
+  zips: new Set(),
+  phones: new Set(),
+  emails: new Set(),
+  fileEmails: new Map(),
+  personNames: new Set(),
+  personNamePrefixes: new Set(),
+  dates: new Set(),
 };
 
 /** The fields `detectFields` raises over `text`, in order, and every hit it raised. */
