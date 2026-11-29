@@ -10,6 +10,6 @@
     "test": "pathways test"
   },
   "devDependencies": {
-    "@cosyte/pathways": "^0.0.6"
+    "@cosyte/pathways": "^0.0.7"
   }
 }

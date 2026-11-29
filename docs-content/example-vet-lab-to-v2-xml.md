@@ -149,7 +149,7 @@ Its messages are synthetic, made by `@cosyte/synth`, and are on GitHub with the 
     "@cosyte/hl7": "^0.2.0"
   },
   "devDependencies": {
-    "@cosyte/pathways": "^0.0.6"
+    "@cosyte/pathways": "^0.0.7"
   }
 }
 ```
