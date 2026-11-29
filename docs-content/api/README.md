@@ -8901,7 +8901,7 @@ The code a transform fails with when `ctx.route` names no channel with a `channe
 
 ### VERSION
 
-> `const` **VERSION**: `string` = `"0.0.6"`
+> `const` **VERSION**: `string` = `"0.0.7"`
 
 The version of `@cosyte/pathways`, kept equal to `package.json#version` (a test fails when they
 differ).
