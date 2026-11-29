@@ -195,11 +195,11 @@ describe("an HTTP source answering with an HL7 ACK", () => {
     expect(noControlId.body).toContain("101");
 
     expect(sink.received.map((r) => r.options)).toEqual([
-      { failure: "inbound: NO_MSH_SEGMENT" },
+      { failure: "inbound: HL7_NO_MSH_SEGMENT" },
       { failure: "inbound: NO_CONTROL_ID" },
     ]);
     expect(unreadable).toEqual([
-      [1, "NO_MSH_SEGMENT"],
+      [1, "HL7_NO_MSH_SEGMENT"],
       [2, "NO_CONTROL_ID"],
     ]);
   });

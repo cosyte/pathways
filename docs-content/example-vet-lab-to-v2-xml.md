@@ -21,8 +21,8 @@ about a real results service, and what it does not.
 
 - An [MLLP source](./send-and-receive-mllp.md) that stores each message before it sends the ACK.
 - A transform that writes each lab result with `toHl7Xml` from `@cosyte/hl7`: the segments placed in
-  the `ORU_R01` groups `@cosyte/hl7` ships for HL7 v2.5, and each field's components named for its
-  data type from a table in the transform. Every other message is filtered out.
+  `ORU_R01` groups from a table in the transform, made up for this example, and each field's
+  components named for its data type from another table there. Every other message is filtered out.
 - An [HTTP destination](./send-and-receive-http.md#settle-by-an-hl7-v2-xml-acknowledgement) with
   `ack: xml` that POSTs the document as `application/xml` over TLS, presents a client certificate,
   and settles each delivery by the acknowledgement's `MSA.1`: `AA` delivered, `AE` retried, `AR`
@@ -30,8 +30,8 @@ about a real results service, and what it does not.
 - Three small scripts to try it with no other system: `scripts/dev-certs.ts` makes a development
   CA, server certificate and client certificate with `openssl`; `scripts/lab.ts` stands in for the
   results service, requires the client certificate, reads each POST with `parseHL7Xml` and answers
-  with an acknowledgement written by `toHl7Xml`, passing the `ACK` structure `@cosyte/hl7` ships no
-  table for; and `scripts/send.ts` sends files over MLLP.
+  with an acknowledgement written by `toHl7Xml`, passing the `ACK` structure, since `@cosyte/hl7`
+  ships no group table; and `scripts/send.ts` sends files over MLLP.
 
 The MLLP source runs plain TCP on the loopback (`plaintext: true`), for this example only. A lab
 system on another machine connects over TLS: see [Secure endpoints](./secure-endpoints.md).
@@ -88,12 +88,12 @@ The destination sends them in order, one at a time, and the stand-in prints each
 its answer, never the content:
 
 ```text
-POST /results: 2205 bytes to data/lab/1.xml, answered AA
-POST /results: 2205 bytes to data/lab/2.xml, answered AE
-POST /results: 2205 bytes to data/lab/3.xml, answered AA
-POST /results: 2513 bytes to data/lab/4.xml, answered AR
-POST /results: 2849 bytes to data/lab/5.xml, answered AA to another control id
-POST /results: 2849 bytes to data/lab/6.xml, answered AA
+POST /results: 2106 bytes to data/lab/1.xml, answered AA
+POST /results: 2106 bytes to data/lab/2.xml, answered AE
+POST /results: 2106 bytes to data/lab/3.xml, answered AA
+POST /results: 2404 bytes to data/lab/4.xml, answered AR
+POST /results: 2730 bytes to data/lab/5.xml, answered AA to another control id
+POST /results: 2730 bytes to data/lab/6.xml, answered AA
 ```
 
 - The first result is accepted and delivered.
@@ -146,7 +146,7 @@ Its messages are synthetic, made by `@cosyte/synth`, and are on GitHub with the 
     "test": "pathways test"
   },
   "dependencies": {
-    "@cosyte/hl7": "^0.1.14"
+    "@cosyte/hl7": "^0.2.0"
   },
   "devDependencies": {
     "@cosyte/pathways": "^0.0.6"
@@ -207,7 +207,7 @@ destinations:
 // Writes each veterinary lab result (ORU^R01) in the HL7 v2 XML encoding with @cosyte/hl7's
 // writer, and filters every other message out. The HTTP destination POSTs the document and settles
 // the delivery by the XML acknowledgement the service answers with.
-import { toHl7Xml, XML_GROUP_TABLES } from "@cosyte/hl7";
+import { toHl7Xml, type XmlMessageStructure } from "@cosyte/hl7";
 import type { Transform } from "@cosyte/pathways";
 
 /**
@@ -251,19 +251,36 @@ const DATA_TYPES: Readonly<Record<string, string>> = {
   "OBX.14": "TS",
 };
 
+/**
+ * The groups the XML encoding places these results' segments in (ORU_R01.REPORT and the rest). The
+ * names and their order come from the receiver's schema, and @cosyte/hl7 ships none, so the writer
+ * is given them here. These are this example's own, made up for it and not a copy of any published
+ * structure: write yours from your receiver's schema. A segment with no place in them is refused.
+ */
+const GROUPS: XmlMessageStructure = {
+  structure: "ORU_R01",
+  items: [
+    "MSH",
+    {
+      group: "REPORT+",
+      items: [
+        "PID",
+        "NK1*",
+        { group: "ORDER+", items: ["OBR", { group: "RESULT*", items: ["OBX"] }] },
+      ],
+    },
+  ],
+};
+
 export default ((msg) => {
   if (!msg.is("ORU^R01")) return null;
 
-  // The XML encoding places the segments in the message structure's groups
-  // (ORU_R01.PATIENT_RESULT and the rest), whose names come from each version's published schema.
-  // @cosyte/hl7 ships them for ORU_R01 in v2.5, which these results are. For another version or
-  // structure, pass the table your receiver's schema gives as groups, the way scripts/lab.ts passes
-  // the ACK's: this transform fails such a result rather than guess its groups.
-  const groups = XML_GROUP_TABLES[msg.version ?? ""]?.["ORU_R01"];
-  if (groups === undefined) {
+  // The groups above are for the v2.5 results this example sends. For another version, pass the
+  // table your receiver's schema gives for it: this transform fails such a result rather than guess.
+  if (msg.version !== "2.5") {
     throw new Error("no ORU_R01 group table for this result's HL7 version (MSH-12)");
   }
-  return toHl7Xml(msg, { dataTypes: DATA_TYPES, groups });
+  return toHl7Xml(msg, { dataTypes: DATA_TYPES, groups: GROUPS });
 }) satisfies Transform;
 ```
 
@@ -459,9 +476,9 @@ const ANSWERS = ["AA", "AE", "AR", "other-id"] as const;
 type Answer = (typeof ANSWERS)[number];
 
 /**
- * The ACK message structure, as the HL7 v2.5 standard gives it. @cosyte/hl7 ships group tables for
- * ORU_R01 only, so the writer is given this one: an ACK has no groups, and the table also makes the
- * writer refuse a segment that has no place in it.
+ * The ACK message structure, as the HL7 v2.5 standard gives it. @cosyte/hl7 ships no group table,
+ * so the writer is given this one: an ACK has no groups, and the table also makes the writer refuse
+ * a segment that has no place in it.
  */
 const ACK_STRUCTURE: XmlMessageStructure = {
   structure: "ACK",
@@ -495,8 +512,8 @@ mkdirSync(OUT, { recursive: true });
 /** The XML acknowledgement to the message in `body`, with the answer `answer`. */
 function acknowledge(body: string, answer: Answer): string {
   const message = parseHL7Xml(body);
-  const ack = buildAck(message, { code: answer === "other-id" ? "AA" : answer });
-  if (answer === "other-id") ack.setField("MSA.2", "SYN-OTHER-0001");
+  const built = buildAck(message, { code: answer === "other-id" ? "AA" : answer });
+  const ack = answer === "other-id" ? built.withField("MSA.2", "SYN-OTHER-0001") : built;
   return toHl7Xml(ack, { dataTypes: ACK_DATA_TYPES, groups: ACK_STRUCTURE });
 }
 

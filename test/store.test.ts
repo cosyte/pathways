@@ -273,13 +273,15 @@ for (const database of TEST_DATABASES) {
 
     it("stores a message as failed, with its reason, when told to, and never hands it to the transform", async () => {
       const { store } = await openStore(database);
-      const { id } = await store.receive("a", bytes("x"), { failure: "inbound: NO_MSH_SEGMENT" });
+      const { id } = await store.receive("a", bytes("x"), {
+        failure: "inbound: HL7_NO_MSH_SEGMENT",
+      });
       expect(await store.message(id)).toEqual({
         id,
         channel: "a",
         status: "failed",
         state: "failed",
-        error: "inbound: NO_MSH_SEGMENT",
+        error: "inbound: HL7_NO_MSH_SEGMENT",
         receivedAt: "2026-11-07T12:00:00.000Z",
         updatedAt: "2026-11-07T12:00:00.000Z",
         size: 1,

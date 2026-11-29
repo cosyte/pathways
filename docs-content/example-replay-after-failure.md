@@ -184,9 +184,7 @@ export default (async (msg) => {
   // MSH-9.2 is the trigger event, such as A01.
   const code = codes[msg.get("MSH.9.2") ?? ""];
   if (code === undefined) throw new Error("MSH-9.2 is not in event-codes.json");
-  msg.setField("EVN.4", code);
-  msg.setField("MSH.5", "REGISTRY");
-  return msg;
+  return msg.withField("EVN.4", code).withField("MSH.5", "REGISTRY");
 }) satisfies Transform;
 ```
 

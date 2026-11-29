@@ -140,9 +140,7 @@ export default ((msg) => {
     if (msg.get(`OBX[${String(i)}].11`) !== "F") return null;
   }
   // MSH-5 and MSH-6 are the receiving application and facility.
-  msg.setField("MSH.5", "EHR");
-  msg.setField("MSH.6", "HOSPITAL");
-  return msg;
+  return msg.withField("MSH.5", "EHR").withField("MSH.6", "HOSPITAL");
 }) satisfies Transform;
 ```
 

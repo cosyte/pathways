@@ -61,7 +61,7 @@ export interface HeaderReading {
   readonly header: Hl7Message | undefined;
   /**
    * Why the header is not usable, as a stable code: a `@cosyte/hl7` parse code (such as
-   * `NO_MSH_SEGMENT`), `MULTIPLE_MESSAGES` or `NO_CONTROL_ID`. `undefined` when it is usable.
+   * `HL7_NO_MSH_SEGMENT`), `MULTIPLE_MESSAGES` or `NO_CONTROL_ID`. `undefined` when it is usable.
    */
   readonly problem: string | undefined;
   /** MSH-10 as it arrived, when the header is usable. */

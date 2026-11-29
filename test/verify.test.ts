@@ -28,17 +28,16 @@ const KEYS = "encryption:\n  keys: [{ id: test, file: ./test.key }]\n  current: 
 
 /** Sets the receiving application, as a lab feed might. */
 const TRANSFORM = `
-interface Msg { setField(path: string, value: string): void }
+interface Msg { withField(path: string, value: string): Msg }
 export default (msg: Msg): Msg => {
-  msg.setField("MSH.5", "LAB2");
-  return msg;
+  return msg.withField("MSH.5", "LAB2");
 };
 `;
 
 /** The same, and also the patient's administrative sex: one field more, so a different output. */
 const CHANGED = TRANSFORM.replace(
-  'msg.setField("MSH.5", "LAB2");',
-  'msg.setField("MSH.5", "LAB2");\n  msg.setField("PID.8", "F");',
+  'msg.withField("MSH.5", "LAB2");',
+  'msg.withField("MSH.5", "LAB2").withField("PID.8", "F");',
 );
 
 const THROWS = `export default () => { throw new TypeError("TESTPATIENT in the error text"); };\n`;
@@ -305,12 +304,9 @@ describe("pathways verify, on stored messages", () => {
   it("runs each stored message with the context the engine gave it: its id and the configuration", async () => {
     // Stamps the configured facility into MSH-6 and the message's id into MSH-10.
     const contextual = `
-interface Msg { setField(path: string, value: string): void }
-export default (msg: Msg, ctx: { messageId: number; config: { facility: string } }): Msg => {
-  msg.setField("MSH.6", ctx.config.facility);
-  msg.setField("MSH.10", \`SYNTH\${ctx.messageId}\`);
-  return msg;
-};
+interface Msg { withField(path: string, value: string): Msg }
+export default (msg: Msg, ctx: { messageId: number; config: { facility: string } }): Msg =>
+  msg.withField("MSH.6", ctx.config.facility).withField("MSH.10", \`SYNTH\${ctx.messageId}\`);
 `;
     const root = await makeProject({
       "test.key": `${generateKey()}\n`,

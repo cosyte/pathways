@@ -54,8 +54,7 @@ export default ((msg) => {
   // OBR-25 is the result status. F is final; a preliminary result waits for its final one.
   if (msg.get("OBR.25") !== "F") return null;
   // MSH-5 is the receiving application.
-  msg.setField("MSH.5", "EHR");
-  return msg;
+  return msg.withField("MSH.5", "EHR");
 }) satisfies Transform;
 ```
 

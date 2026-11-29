@@ -572,8 +572,8 @@ export const FORMAT_REGISTRY = Object.freeze({
       byShape: false,
       // Written in the charset MSH-18 declares, or the channel's assumed one when it is blank, so a
       // message nothing changed leaves as the bytes it arrived as. A character that set cannot hold
-      // is refused (`UNENCODABLE_CHARACTER`, naming the segment and field, never their text), never
-      // replaced.
+      // is refused (`HL7_ENCODE_UNENCODABLE_CHARACTER`, naming the segment and field, never their
+      // text), never replaced.
       write: async (value, settings) => {
         const library = await libraries.hl7();
         return value instanceof library.Hl7Message
@@ -586,8 +586,7 @@ export const FORMAT_REGISTRY = Object.freeze({
     extension: "json",
     contentType: "application/fhir+json",
     load: libraries.fhir,
-    decode: async (body) =>
-      (await libraries.fhir()).parseResource(strictUtf8.decode(body)).resource,
+    decode: async (body) => (await libraries.fhir()).parseResource(strictUtf8.decode(body)),
     model: {
       byShape: true,
       write: async (value) =>
@@ -691,8 +690,8 @@ function patientRepeated(library: typeof Hl7, message: Hl7.Hl7Message): boolean 
   return findings.some(
     (finding) =>
       finding.locus.segment === "PID" &&
-      (finding.code === "STRUCTURE_SEGMENT_CARDINALITY" ||
-        finding.code === "STRUCTURE_SEGMENT_OUT_OF_ORDER"),
+      (finding.code === "HL7_STRUCTURE_SEGMENT_CARDINALITY" ||
+        finding.code === "HL7_STRUCTURE_SEGMENT_OUT_OF_ORDER"),
   );
 }
 
@@ -747,7 +746,7 @@ const B = 0x42;
  *   never holds this: the field separator would end the field, so content carries it escaped.
  *
  * A body that opens with FHS or BHS is a batch, which is not one message either: the parser refuses
- * it with its own code (`NO_MSH_SEGMENT`). One pass over the bytes, holding the last ten.
+ * it with its own code (`HL7_NO_MSH_SEGMENT`). One pass over the bytes, holding the last ten.
  *
  * Here, in the worker, which imports no module of its own, and imported by the MLLP and HTTP
  * sources and the engine, so every check reads a body the same way.
@@ -932,7 +931,7 @@ function writeHl7(
   library: typeof Hl7,
   message: Hl7.Hl7Message,
   assumeCharset: string | undefined,
-): Buffer {
+): Uint8Array {
   const blank = msh18Blank(message);
   try {
     return blank && assumeCharset !== undefined
@@ -943,7 +942,7 @@ function writeHl7(
       blank &&
       assumeCharset === undefined &&
       error instanceof library.Hl7EncodeError &&
-      error.code === "UNENCODABLE_CHARACTER"
+      error.code === "HL7_ENCODE_UNENCODABLE_CHARACTER"
     ) {
       error.message +=
         " MSH-18 is blank, so a segment the transform changed is written as ASCII: have the sender declare MSH-18, or set the channel's hl7v2.assumeCharset.";
@@ -1015,7 +1014,7 @@ export async function loadFormat(format: WorkerFormat): Promise<void> {
  * Parses a stored body into what the transform receives for `format`, with its registry entry (see
  * {@link FORMAT_REGISTRY} for what each gives).
  *
- * A library's parse failure keeps its stable `code` (`NO_MSH_SEGMENT`, `MALFORMED_JSON`,
+ * A library's parse failure keeps its stable `code` (`HL7_NO_MSH_SEGMENT`, `FHIR_MALFORMED_JSON`,
  * `X12_NO_ISA_HEADER`, `NOT_WELL_FORMED_XML` and the rest). `json` refuses a body that is not JSON
  * (`MALFORMED_JSON`) and a number it cannot hold exactly (`INEXACT_JSON_NUMBER`), so a large id is
  * never rounded on its way through.

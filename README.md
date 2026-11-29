@@ -27,6 +27,7 @@ version is 0.0.x, and a release may still change a key or an API, which its chan
 - [Quickstart](#quickstart)
 - [Why this exists](#why-this-exists)
 - [What the latest release ships](#what-the-latest-release-ships)
+- [In the next release](#in-the-next-release)
 - [Status](#status)
 - [Build from source](#build-from-source)
 - [Layout](#layout)
@@ -226,6 +227,19 @@ What follows is in 0.0.6, the version on npm:
 - **Every audit action in the help.** `pathways --help` and the command reference list every action
   `pathways audit --action` filters on, `batch`, `engine-start`, `engine-stop` and
   `unclean-shutdown` among them.
+
+---
+
+## In the next release
+
+These are on `main` and land in the next release, not in 0.0.6:
+
+- **The 0.2 parsers for HL7 v2, FHIR and X12.** Pathways parses with `@cosyte/hl7`, `@cosyte/fhir`
+  and `@cosyte/x12` 0.2. Their codes carry a prefix wherever Pathways reports one
+  (`HL7_NO_MSH_SEGMENT`, `FHIR_MALFORMED_JSON`, `HL7_BATCH_COUNT_MISMATCH`), and a transform
+  receives the 0.2 models: an HL7 v2 dot-path counts a field repetition from 1, `withField`
+  replaces `setField`, and a FHIR resource is frozen. C-CDA stays on `@cosyte/ccda` 0.1.
+  <!-- changesets: format-libraries-0-2 -->
 
 ---
 

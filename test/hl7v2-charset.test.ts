@@ -16,9 +16,9 @@ afterEach(cleanUp);
  * byte (0xc5): a sender that sends Latin-1 and does not declare it.
  */
 function undeclaredLatin1Adt(): Buffer {
-  const message = generateAdt({ seed: 24, trigger: "A01" });
-  message.setField("MSH.18", "");
-  message.setField("PID.5.2", "ÅLPHA");
+  const message = generateAdt({ seed: 24, trigger: "A01" })
+    .withField("MSH.18", "")
+    .withField("PID.5.2", "ÅLPHA");
   return Buffer.from(message.toString(), "latin1");
 }
 
@@ -30,7 +30,7 @@ async function project(extra: string): Promise<string> {
       "source:\n  file: { dir: ../../data/inbox, minAge: 0 }\ntransform: ./transform.ts\n" +
       "destinations:\n  - file: { dir: ../../data/out }\n",
     "channels/adt/transform.ts":
-      'export default (message) => {\n  message.setField("PID.3.1", "TEST2");\n  return message;\n};\n',
+      'export default (message) => message.withField("PID.3.1", "TEST2");\n',
   });
 }
 

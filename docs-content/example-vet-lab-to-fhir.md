@@ -144,7 +144,7 @@ Its messages are synthetic, made by `@cosyte/synth`, and are on GitHub with the 
     "test": "pathways test"
   },
   "dependencies": {
-    "@cosyte/fhir": "^0.1.12",
+    "@cosyte/fhir": "^0.2.0",
     "@cosyte/transform": "^0.2.4"
   },
   "devDependencies": {

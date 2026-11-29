@@ -47,20 +47,15 @@ destinations:
 
 /** A transform that marks each output with `tag` in MSH.5. */
 const tagging = (tag: string): string => `
-interface Msg { setField(path: string, value: string): void }
-export default (msg: Msg): Msg => {
-  msg.setField("MSH.5", "${tag}");
-  return msg;
-};
+interface Msg { withField(path: string, value: string): Msg }
+export default (msg: Msg): Msg => msg.withField("MSH.5", "${tag}");
 `;
 
 /** A transform that writes its configuration's `facility` and `site` into MSH.5. */
 const CONFIGURED = `
-interface Msg { setField(path: string, value: string): void }
-export default (msg: Msg, ctx: { config: Record<string, unknown> }): Msg => {
-  msg.setField("MSH.5", String(ctx.config["facility"]) + "-" + String(ctx.config["site"]));
-  return msg;
-};
+interface Msg { withField(path: string, value: string): Msg }
+export default (msg: Msg, ctx: { config: Record<string, unknown> }): Msg =>
+  msg.withField("MSH.5", String(ctx.config["facility"]) + "-" + String(ctx.config["site"]));
 `;
 
 /** A channel whose one destination takes its token from a secret reference. */

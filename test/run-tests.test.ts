@@ -102,7 +102,7 @@ describe("runChannelTests", () => {
     });
     expect(summary).toEqual({ passed: 0, failed: 2, updated: 0 });
     expect(lines[0]).toBe(
-      "FAIL adt/tests/a.hl7: the input could not be parsed as hl7v2 (NO_MSH_SEGMENT)",
+      "FAIL adt/tests/a.hl7: the input could not be parsed as hl7v2 (HL7_NO_MSH_SEGMENT)",
     );
     expect(lines[1]).toMatch(
       /^FAIL adt\/tests\/b\.hl7: the transform threw TypeError at transform\.ts:2:\d+$/,
@@ -154,7 +154,7 @@ export default (resource: Resource): Resource => ({
     expect(lines).toEqual([
       "PASS fhir/tests/a.json",
       "PASS fhir/tests/b.json",
-      "FAIL fhir/tests/c.json: the input could not be parsed as fhir (MALFORMED_JSON)",
+      "FAIL fhir/tests/c.json: the input could not be parsed as fhir (FHIR_MALFORMED_JSON)",
     ]);
     expect(summary).toEqual({ passed: 2, failed: 1, updated: 0 });
   });
@@ -247,7 +247,7 @@ export default (document: { sections: readonly unknown[] }) => [document, String
       "channels/fhir/tests/a.json": '{"resourceType":"Patient","active":true,"active":false}',
     });
     expect(lines).toEqual([
-      "FAIL fhir/tests/a.json: the transform's output could not be serialized (UNSERIALIZABLE_SHADOWED_PROPERTY)",
+      "FAIL fhir/tests/a.json: the transform's output could not be serialized (FHIR_UNSERIALIZABLE_SHADOWED_PROPERTY)",
     ]);
   });
 });
@@ -296,8 +296,10 @@ describe("expectedName, firstDifference and describeFailure", () => {
     expect(describe_({ ...base, kind: "output" })).toBe(
       "the transform returned something that is neither a message nor a string",
     );
-    expect(describe_({ ...base, kind: "output", code: "UNSERIALIZABLE_SHADOWED_PROPERTY" })).toBe(
-      "the transform's output could not be serialized (UNSERIALIZABLE_SHADOWED_PROPERTY)",
+    expect(
+      describe_({ ...base, kind: "output", code: "FHIR_UNSERIALIZABLE_SHADOWED_PROPERTY" }),
+    ).toBe(
+      "the transform's output could not be serialized (FHIR_UNSERIALIZABLE_SHADOWED_PROPERTY)",
     );
     expect(describe_({ ...base, kind: "timeout" })).toBe("the transform ran longer than 5000 ms");
     expect(describe_({ ...base, kind: "memory" })).toBe(

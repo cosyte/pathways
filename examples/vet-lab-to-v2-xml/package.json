@@ -13,7 +13,7 @@
     "test": "pathways test"
   },
   "dependencies": {
-    "@cosyte/hl7": "^0.1.14"
+    "@cosyte/hl7": "^0.2.0"
   },
   "devDependencies": {
     "@cosyte/pathways": "^0.0.6"
