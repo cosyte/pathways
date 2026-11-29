@@ -1,5 +1,18 @@
 # @cosyte/pathways
 
+## 0.0.6
+
+### Patch Changes
+
+- 2b20fac: `pathways --help` and the command reference now list every action `pathways audit --action` takes, adding `batch`, `engine-start`, `engine-stop` and `unclean-shutdown`, which the audit log already recorded and the filter already accepted.
+
+  The doc comment of `Format` now lists `xml`, and the entry point's summary no longer keeps a hand-written list of its value exports.
+
+- d379547: No change in behavior: the coverage comments inside the bundled `pathways` command now carry their reason in one form, written after `--` on the comment itself.
+- ce85579: `VERSION` is now typed `string`, where it was the literal type of the release (`"0.0.5"`), so a caller's own types no longer change with every release; its value is unchanged.
+
+  The package's `homepage` on npm is now its page on the docs site, `https://docs.cosyte.com/pathways`, where it was the GitHub README.
+
 ## 0.0.5
 
 ### Patch Changes
