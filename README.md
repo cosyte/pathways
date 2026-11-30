@@ -5,12 +5,14 @@
   </picture>
 </a>
 
-# Pathways
+# @cosyte/pathways
 
 > A code-first healthcare integration engine for Node.js: channels in YAML, transforms in TypeScript.
 
+[![npm version](https://img.shields.io/npm/v/@cosyte/pathways.svg)](https://www.npmjs.com/package/@cosyte/pathways)
 [![CI](https://img.shields.io/github/actions/workflow/status/cosyte/pathways/ci.yml?branch=main&label=CI)](https://github.com/cosyte/pathways/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/cosyte/pathways/blob/main/LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D24.0.0-brightgreen.svg)](https://nodejs.org)
 
 A code-first healthcare integration engine for Node.js. Channels are YAML files in git, transforms
 are TypeScript functions, and both are tested like any other code.
@@ -23,85 +25,19 @@ version is 0.0.x, and a release may still change a key or an API, which its chan
 
 ## Contents
 
-- [Install](#install)
-- [Quickstart](#quickstart)
 - [Why this exists](#why-this-exists)
+- [Status](#status)
 - [What the latest release ships](#what-the-latest-release-ships)
 - [In the next release](#in-the-next-release)
-- [Status](#status)
+- [Install](#install)
+- [Usage](#usage)
+- [Documentation](#documentation)
 - [Build from source](#build-from-source)
 - [Layout](#layout)
-- [Documentation](#documentation)
 - [Support](#support)
 - [Security](#security)
 - [Contributing](#contributing)
 - [License](#license)
-
----
-
-## Install
-
-Pathways needs Node.js 24 or later. Start a new project with the starter, which lists the package in
-its own `package.json`:
-
-```bash
-npx @cosyte/pathways init my-project
-cd my-project
-npm install
-```
-
-Or add it to a project you have, as a development dependency so the project pins its version:
-
-```bash
-npm install --save-dev @cosyte/pathways
-npx pathways --version
-```
-
-SQLite works with no setup. For PostgreSQL, MySQL or MariaDB, or SQL Server, install that
-database's driver in the project:
-[Install Pathways](https://github.com/cosyte/pathways/blob/main/docs-content/installation.md) lists
-them.
-
----
-
-## Quickstart
-
-The starter holds one channel, `adt-to-lab`: it reads HL7 v2 files from `data/adt-to-lab/in`, keeps
-only admissions (`ADT^A01`), sets the receiving application to `LAB`, and writes them to
-`data/adt-to-lab/out`. Its two test messages are synthetic.
-
-In the project `init` wrote, run the channel's tests, then start the engine:
-
-```bash
-npm test
-npm start
-```
-
-`npm test` runs `pathways test`, which sends each test message through the transform and compares
-the output with the `.expected` file beside it. `npm start` runs the channel until you stop it. In a
-second terminal, in the same folder, drop the test messages into the channel's inbox:
-
-```bash
-mkdir -p data/adt-to-lab/in
-cp channels/adt-to-lab/tests/a01.hl7 channels/adt-to-lab/tests/a08.hl7 data/adt-to-lab/in/
-```
-
-Within a few seconds the admission is delivered to `data/adt-to-lab/out/1-1.hl7` and the update is
-filtered out. Stop the engine with Ctrl+C, and `npx pathways status` counts one delivered. The
-[quickstart](https://github.com/cosyte/pathways/blob/main/docs-content/quickstart.md) walks through
-each step and what the engine logs.
-
-For the common shapes, start from an example in
-[`examples/`](https://github.com/cosyte/pathways/tree/main/examples): a small project that runs on
-synthetic messages, with its tests, which CI runs on every change. Each has a page:
-
-- [HL7 v2 over MLLP in, HTTP out](https://github.com/cosyte/pathways/blob/main/docs-content/example-mllp-to-http.md)
-- [A file drop to SFTP](https://github.com/cosyte/pathways/blob/main/docs-content/example-file-to-sftp.md)
-- [HL7 v2 to FHIR](https://github.com/cosyte/pathways/blob/main/docs-content/example-hl7-to-fhir.md)
-- [Filter, then send to two destinations](https://github.com/cosyte/pathways/blob/main/docs-content/example-filter-and-route.md)
-- [Replay after a failure](https://github.com/cosyte/pathways/blob/main/docs-content/example-replay-after-failure.md)
-- [A veterinary lab result to FHIR](https://github.com/cosyte/pathways/blob/main/docs-content/example-vet-lab-to-fhir.md)
-- [A veterinary lab result as v2 XML over HTTPS](https://github.com/cosyte/pathways/blob/main/docs-content/example-vet-lab-to-v2-xml.md)
 
 ---
 
@@ -118,9 +54,20 @@ one), and not a sandbox: a transform is your own trusted code.
 
 ---
 
+## Status
+
+**The `0.0` line.** Early, and released on npm. Each release is published with provenance from this
+repository's release workflow, with its signed image. Watch or star the repository to follow along.
+
+Pathways is an open engine, MIT licensed and free to self-host. We plan to offer hosted, managed
+Pathways as well. Need an integration built, or hosted and run for you? See our
+[integration services](https://cosyte.com/integration-services).
+
+---
+
 ## What the latest release ships
 
-What follows is in 0.0.7, the version on npm:
+What follows is in the latest release, the one on npm:
 
 - **Channels in git.** A channel is a YAML file that wires a source to its destinations. Its
   transform is a TypeScript file that receives the parsed message and returns what to send.
@@ -246,14 +193,92 @@ These are on `main` and land in the next release:
 
 ---
 
-## Status
+## Install
 
-Early, and released: 0.0.7 is on npm. Each release is published with provenance from this
-repository's release workflow, with its signed image. Watch or star the repository to follow along.
+Pathways needs Node.js 24 or later. Start a new project with the starter, which lists the package in
+its own `package.json`:
 
-Pathways is an open engine, MIT licensed and free to self-host. We plan to offer hosted, managed
-Pathways as well. Need an integration built, or hosted and run for you? See our
-[integration services](https://cosyte.com/integration-services).
+```bash
+npx @cosyte/pathways init my-project
+cd my-project
+npm install
+```
+
+Or add it to a project you have, as a development dependency so the project pins its version:
+
+```bash
+npm install --save-dev @cosyte/pathways
+npx pathways --version
+```
+
+SQLite works with no setup. For PostgreSQL, MySQL or MariaDB, or SQL Server, install that
+database's driver in the project:
+[Install Pathways](https://github.com/cosyte/pathways/blob/main/docs-content/installation.md) lists
+them.
+
+---
+
+## Usage
+
+The starter holds one channel, `adt-to-lab`: it reads HL7 v2 files from `data/adt-to-lab/in`, keeps
+only admissions (`ADT^A01`), sets the receiving application to `LAB`, and writes them to
+`data/adt-to-lab/out`. Its two test messages are synthetic.
+
+In the project `init` wrote, run the channel's tests, then start the engine:
+
+```bash
+npm test
+npm start
+```
+
+`npm test` runs `pathways test`, which sends each test message through the transform and compares
+the output with the `.expected` file beside it. `npm start` runs the channel until you stop it. In a
+second terminal, in the same folder, drop the test messages into the channel's inbox:
+
+```bash
+mkdir -p data/adt-to-lab/in
+cp channels/adt-to-lab/tests/a01.hl7 channels/adt-to-lab/tests/a08.hl7 data/adt-to-lab/in/
+```
+
+Within a few seconds the admission is delivered to `data/adt-to-lab/out/1-1.hl7` and the update is
+filtered out. Stop the engine with Ctrl+C, and `npx pathways status` counts one delivered. The
+[quickstart](https://github.com/cosyte/pathways/blob/main/docs-content/quickstart.md) walks through
+each step and what the engine logs.
+
+For the common shapes, start from an example in
+[`examples/`](https://github.com/cosyte/pathways/tree/main/examples): a small project that runs on
+synthetic messages, with its tests, which CI runs on every change. Each has a page:
+
+- [HL7 v2 over MLLP in, HTTP out](https://github.com/cosyte/pathways/blob/main/docs-content/example-mllp-to-http.md)
+- [A file drop to SFTP](https://github.com/cosyte/pathways/blob/main/docs-content/example-file-to-sftp.md)
+- [HL7 v2 to FHIR](https://github.com/cosyte/pathways/blob/main/docs-content/example-hl7-to-fhir.md)
+- [Filter, then send to two destinations](https://github.com/cosyte/pathways/blob/main/docs-content/example-filter-and-route.md)
+- [Replay after a failure](https://github.com/cosyte/pathways/blob/main/docs-content/example-replay-after-failure.md)
+- [A veterinary lab result to FHIR](https://github.com/cosyte/pathways/blob/main/docs-content/example-vet-lab-to-fhir.md)
+- [A veterinary lab result as v2 XML over HTTPS](https://github.com/cosyte/pathways/blob/main/docs-content/example-vet-lab-to-v2-xml.md)
+
+---
+
+## Documentation
+
+The documentation is published at [docs.cosyte.com/pathways](https://docs.cosyte.com/pathways).
+The pages live in this repository's
+[`docs-content/`](https://github.com/cosyte/pathways/tree/main/docs-content). Start with these:
+
+- [Overview](https://github.com/cosyte/pathways/blob/main/docs-content/intro.md): what Pathways does,
+  who it is for and what it is not.
+- [Write a channel](https://github.com/cosyte/pathways/blob/main/docs-content/write-a-channel.md):
+  a channel from nothing, with its tests.
+- [How delivery and errors work](https://github.com/cosyte/pathways/blob/main/docs-content/delivery-and-errors.md),
+  before you run Pathways for real.
+- [The security model](https://github.com/cosyte/pathways/blob/main/docs-content/security-model.md):
+  what Pathways does to protect the data it moves and stores, and what stays with you.
+- [Run Pathways with Docker Compose](https://github.com/cosyte/pathways/blob/main/docs-content/run-with-docker-compose.md):
+  the engine beside PostgreSQL, from
+  [`examples/docker-compose/`](https://github.com/cosyte/pathways/tree/main/examples/docker-compose),
+  with a synthetic message sent through.
+- [Testing and quality](https://github.com/cosyte/pathways/blob/main/docs-content/testing-and-quality.md)
+  and [Performance](https://github.com/cosyte/pathways/blob/main/docs-content/performance.md).
 
 ---
 
@@ -287,28 +312,6 @@ node dist/bin/pathways.mjs --version
 - `bench/`: the benchmark suites.
 - `scripts/`: the repository's own scripts.
 - `Dockerfile`: the container image.
-
----
-
-## Documentation
-
-The pages live in this repository's
-[`docs-content/`](https://github.com/cosyte/pathways/tree/main/docs-content). Start with these:
-
-- [Overview](https://github.com/cosyte/pathways/blob/main/docs-content/intro.md): what Pathways does,
-  who it is for and what it is not.
-- [Write a channel](https://github.com/cosyte/pathways/blob/main/docs-content/write-a-channel.md):
-  a channel from nothing, with its tests.
-- [How delivery and errors work](https://github.com/cosyte/pathways/blob/main/docs-content/delivery-and-errors.md),
-  before you run Pathways for real.
-- [The security model](https://github.com/cosyte/pathways/blob/main/docs-content/security-model.md):
-  what Pathways does to protect the data it moves and stores, and what stays with you.
-- [Run Pathways with Docker Compose](https://github.com/cosyte/pathways/blob/main/docs-content/run-with-docker-compose.md):
-  the engine beside PostgreSQL, from
-  [`examples/docker-compose/`](https://github.com/cosyte/pathways/tree/main/examples/docker-compose),
-  with a synthetic message sent through.
-- [Testing and quality](https://github.com/cosyte/pathways/blob/main/docs-content/testing-and-quality.md)
-  and [Performance](https://github.com/cosyte/pathways/blob/main/docs-content/performance.md).
 
 ---
 

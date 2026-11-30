@@ -72,6 +72,8 @@
     "check:no-emdash": "cosyte-no-emdash",
     "check:no-internal-refs": "cosyte-internal-refs",
     "check:claude-card": "cosyte-claude-card",
+    "check:readme": "cosyte-readme",
+    "check:catalog": "cosyte-catalog",
     "check:process": "cosyte-process check",
     "lint": "cosyte-process lint",
     "lint:fix": "cosyte-process lint --fix",
