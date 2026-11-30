@@ -19,9 +19,14 @@ import {
   type ReceivedPiece,
   type ReceiveOptions,
 } from "../src/connectors/types.js";
-import { FakeLocation } from "./fake-location.js";
-import { ADT_A01, cleanUp, dropFile, makeProject } from "./helpers.js";
-import { makeCertificates, removeCertificates, send, type Certificates } from "./net-helpers.js";
+import { FakeLocation } from "./_helpers/fake-location.js";
+import { ADT_A01, cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
+import {
+  makeCertificates,
+  removeCertificates,
+  send,
+  type Certificates,
+} from "./_helpers/net-helpers.js";
 
 afterEach(cleanUp);
 

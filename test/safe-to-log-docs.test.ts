@@ -12,8 +12,8 @@ import { Engine } from "../src/engine/engine.js";
 import { scriptLogLine } from "../src/engine/worker-entry.js";
 import { openStore } from "../src/storage/open.js";
 import { Store } from "../src/storage/store.js";
-import { fences } from "./docs-helpers.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { fences } from "./_helpers/docs-helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

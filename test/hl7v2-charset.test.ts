@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { loadProject } from "../src/config/load.js";
 import { Engine } from "../src/engine/engine.js";
-import { TEST_DATABASES, testStorage } from "./databases.js";
-import { captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
+import { TEST_DATABASES, testStorage } from "./_helpers/databases.js";
+import { captureLogger, cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

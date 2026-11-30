@@ -16,8 +16,8 @@ import type {
 } from "../src/connectors/types.js";
 import { Engine, type EngineWait } from "../src/engine/engine.js";
 import { Store } from "../src/storage/store.js";
-import { eventually, freshBench, RECORD_HOOK, type Bench } from "./extension-helpers.js";
-import { captureLogger, cleanUp, makeProject, type LogEvent } from "./helpers.js";
+import { eventually, freshBench, RECORD_HOOK, type Bench } from "./_helpers/extension-helpers.js";
+import { captureLogger, cleanUp, makeProject, type LogEvent } from "./_helpers/helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

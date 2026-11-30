@@ -15,7 +15,7 @@ import { loadProject } from "../src/config/load.js";
 import { holdsSecondMessage, readHeader } from "../src/connectors/mllp.js";
 import { Engine } from "../src/engine/engine.js";
 import { decode } from "../src/engine/worker-entry.js";
-import { TEST_DATABASES, testStorage } from "./databases.js";
+import { TEST_DATABASES, testStorage } from "./_helpers/databases.js";
 import {
   ADT_A01,
   ADT_A08,
@@ -26,7 +26,7 @@ import {
   joinedResults,
   SECOND_HEADER_BEHIND,
   SECOND_HEADER_JOINED,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

@@ -37,9 +37,16 @@ import {
   testStorage,
   type TestDatabase,
   type TestStorage,
-} from "./databases.js";
-import { ADT_A01, ADT_A08, captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
-import { receiver, type Receiver } from "./net-helpers.js";
+} from "./_helpers/databases.js";
+import {
+  ADT_A01,
+  ADT_A08,
+  captureLogger,
+  cleanUp,
+  dropFile,
+  makeProject,
+} from "./_helpers/helpers.js";
+import { receiver, type Receiver } from "./_helpers/net-helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

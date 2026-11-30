@@ -1,9 +1,9 @@
 /**
  * src/env.ts is the one place in src/ that reads the process's environment, and the lint rule in
  * eslint.config.js holds every other file to it. Here ESLint, with the rules the gate's own
- * configuration gives a file in src/, lints each case in test/env-access-cases.ts: every way a
- * reviewer found to reach a variable without src/env.ts is refused, and ordinary uses of `process`
- * and of an environment object handed along are not.
+ * configuration gives a file in src/, lints each case in test/_helpers/env-access-cases.ts: every
+ * way a reviewer found to reach a variable without src/env.ts is refused, and ordinary uses of
+ * `process` and of an environment object handed along are not.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -23,7 +23,7 @@ import {
   processEnv,
 } from "../src/env.js";
 
-import { ALLOWED, REFUSED } from "./env-access-cases.js";
+import { ALLOWED, REFUSED } from "./_helpers/env-access-cases.js";
 
 const ROOT = join(import.meta.dirname, "..");
 

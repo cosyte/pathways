@@ -26,7 +26,7 @@ import { EncryptedStore, UnencryptedStore } from "../src/encryption/encrypted-st
 import { decodeKey, generateKey, LocalKeyProvider } from "../src/encryption/keys.js";
 import { Engine } from "../src/engine/engine.js";
 import { Store } from "../src/storage/store.js";
-import { closeAdmins, dropDatabases, freshDatabase, URL_ENV } from "../test/databases.js";
+import { closeAdmins, dropDatabases, freshDatabase, URL_ENV } from "../test/_helpers/databases.js";
 
 const count = Number(process.argv[2] ?? 2000);
 const kind = (process.argv[3] ?? "sqlite") as StorageKind;

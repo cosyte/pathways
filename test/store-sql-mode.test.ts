@@ -11,7 +11,7 @@ import {
   freshDatabase,
   SERVER_DATABASES,
   type TestDatabase,
-} from "./databases.js";
+} from "./_helpers/databases.js";
 
 afterEach(dropDatabases);
 afterAll(closeAdmins);

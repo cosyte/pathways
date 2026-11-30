@@ -12,8 +12,8 @@ import {
   type TcpSourceOptions,
 } from "../src/connectors/tcp.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
-import { OPENSSL, TLS_TESTS } from "./mllp-helpers.js";
-import { makeCertificates, removeCertificates, type Certificates } from "./net-helpers.js";
+import { OPENSSL, TLS_TESTS } from "./_helpers/mllp-helpers.js";
+import { makeCertificates, removeCertificates, type Certificates } from "./_helpers/net-helpers.js";
 
 const sources: TcpSource[] = [];
 

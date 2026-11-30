@@ -20,9 +20,15 @@ import { showCommand } from "../src/operator/commands.js";
 import { verifyCommand } from "../src/operator/verify.js";
 import { ENGINE_LEASE } from "../src/storage/lease.js";
 import { Store, type MessageStore } from "../src/storage/store.js";
-import { available, closeAdmins, dropDatabases, TEST_DATABASES, testStorage } from "./databases.js";
-import { captureLogger, cleanUp, makeProject, type LogEvent } from "./helpers.js";
-import { MemoryStore } from "./memory-store.js";
+import {
+  available,
+  closeAdmins,
+  dropDatabases,
+  TEST_DATABASES,
+  testStorage,
+} from "./_helpers/databases.js";
+import { captureLogger, cleanUp, makeProject, type LogEvent } from "./_helpers/helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

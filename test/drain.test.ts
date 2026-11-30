@@ -35,9 +35,9 @@ import {
   LAB_TRANSFORM,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
-import { msaOf } from "./mllp-helpers.js";
-import { onPickedPorts, orTaken } from "./net-helpers.js";
+} from "./_helpers/helpers.js";
+import { msaOf } from "./_helpers/mllp-helpers.js";
+import { onPickedPorts, orTaken } from "./_helpers/net-helpers.js";
 
 const sources: MllpSource[] = [];
 const gates: (() => void)[] = [];

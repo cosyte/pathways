@@ -33,8 +33,10 @@ memory everywhere, and against LocalStack's S3 and Azurite where `PATHWAYS_TEST_
 
 Run these from the repo root, in this order, before you push. It is what CI runs: the first nine
 in `ci / verify` on Linux on Node 24 and 26 and in `systems / verify` on Windows and macOS on
-Node 24, then `pnpm test:perf` in `ci / scaling-gate`, `pnpm check:docs-reference` in
-`docs-reference`, and the last three as workflows of their own. The build, test, lint, typecheck
+Node 24, then `pnpm test:perf` in `ci / scaling-gate`, `pnpm quality:check` (after
+`pnpm test:coverage`) in `ci / coverage-ratchet`, `pnpm mutate changed` and `pnpm quality:mutation`
+in `ci / mutation`, `pnpm check:docs-reference` in `docs-reference`, and the last three as
+workflows of their own. The build, test, lint, typecheck
 and format scripts delegate to `cosyte-process` from `@cosyte/process`, which owns the tool
 versions; `pnpm test` also runs `pnpm check:process`, its wiring check.
 
@@ -49,6 +51,9 @@ pnpm test:coverage
 pnpm build
 pnpm attw
 pnpm test:perf
+pnpm quality:check --base origin/main
+pnpm mutate changed --base origin/main
+pnpm quality:mutation --base origin/main
 pnpm check:docs-reference
 pnpm check:no-emdash
 pnpm check:no-internal-refs

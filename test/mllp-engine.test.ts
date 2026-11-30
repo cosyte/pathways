@@ -16,7 +16,7 @@ import {
   LAB_TRANSFORM,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 import {
   ackText,
   controlIdOf,
@@ -26,7 +26,7 @@ import {
   startPeer,
   TLS_TESTS,
   type Peer,
-} from "./mllp-helpers.js";
+} from "./_helpers/mllp-helpers.js";
 import {
   makeCertificates,
   onPickedPorts,
@@ -35,7 +35,7 @@ import {
   sourceListening,
   type Certificates,
   type PickOptions,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

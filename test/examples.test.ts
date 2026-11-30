@@ -30,10 +30,10 @@ import {
   sidebarIds,
 } from "../scripts/example-pages.js";
 import { run } from "../src/cli.js";
-import { outputs, ROOT } from "./docs-helpers.js";
-import { captureLogger, type LogEvent } from "./helpers.js";
-import { onPickedPorts, PortTaken } from "./net-helpers.js";
-import { SSHD, startSshd, stopAllSshd } from "./sshd.js";
+import { outputs, ROOT } from "./_helpers/docs-helpers.js";
+import { captureLogger, type LogEvent } from "./_helpers/helpers.js";
+import { onPickedPorts, PortTaken } from "./_helpers/net-helpers.js";
+import { SSHD, startSshd, stopAllSshd } from "./_helpers/sshd.js";
 
 /**
  * The example projects in `examples/`, each held to its README and its page in `docs-content/`:

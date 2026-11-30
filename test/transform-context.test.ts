@@ -46,8 +46,13 @@ import { AuditLog } from "../src/operator/audit.js";
 import { replayMessages } from "../src/operator/actions.js";
 import { Store } from "../src/storage/store.js";
 import { runChannelTests } from "../src/testing/run-tests.js";
-import { ADT_A01, captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
-import { makeCertificates, removeCertificates, send, type Certificates } from "./net-helpers.js";
+import { ADT_A01, captureLogger, cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
+import {
+  makeCertificates,
+  removeCertificates,
+  send,
+  type Certificates,
+} from "./_helpers/net-helpers.js";
 
 // A project names its configuration's keys by declaration merging, as the docs show.
 declare module "@cosyte/pathways" {

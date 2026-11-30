@@ -6,6 +6,7 @@
 // test/nodes-store.test.ts.
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -28,7 +29,7 @@ import type {
   NodeState,
   NodeStore,
 } from "../src/storage/store.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -410,6 +411,19 @@ describe("A node id", () => {
       expect((await stat(join(root, ".pathways"))).mode & 0o077).toBe(0);
     }
     expect(await resolveNodeId(root, undefined)).toEqual(first);
+  });
+
+  it("is the other start's id when that start has made the file and not yet written it", async () => {
+    // The moment between the other start's exclusive create and its write: the file is there and
+    // empty. The id written into it next is the one this start takes.
+    const root = await makeProject({ [NODE_ID_FILE]: "" });
+    const writing = sleep(30).then(() => writeFile(join(root, NODE_ID_FILE), "engine-b\n"));
+    const [resolved] = await Promise.all([resolveNodeId(root, undefined), writing]);
+    expect(resolved).toEqual({ id: "engine-b", from: "kept" });
+    // A file left empty, by a start that stopped before its write, is waited on and then left.
+    const left = await makeProject({ [NODE_ID_FILE]: "" });
+    expect(await resolveNodeId(left, undefined)).toMatchObject({ from: "unsaved", code: "EEXIST" });
+    expect(await readFile(join(left, NODE_ID_FILE), "utf8")).toBe("");
   });
 
   it("is one for this process alone, with the code, when the state folder cannot keep it", async () => {

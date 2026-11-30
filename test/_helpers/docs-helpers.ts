@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 /** The package root, the docs folder, and the built command the pages run. */
-export const ROOT = join(import.meta.dirname, "..");
+export const ROOT = join(import.meta.dirname, "..", "..");
 export const DOCS_DIR = join(ROOT, "docs-content");
 export const BIN = join(ROOT, "dist", "bin", "pathways.mjs");
 

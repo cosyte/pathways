@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import * as S from "../bench/shapes.mjs";
 import { DEFAULT_SETTINGS } from "../src/config/schema.js";
 import { ChannelWorker } from "../src/engine/channel-worker.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const workers: ChannelWorker[] = [];
 

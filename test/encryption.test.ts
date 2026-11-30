@@ -27,7 +27,7 @@ import {
   type KeyProvider,
 } from "../src/encryption/keys.js";
 import { configuredName } from "../src/env.js";
-import { ADT_A01, cleanUp, makeProject } from "./helpers.js";
+import { ADT_A01, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

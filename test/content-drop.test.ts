@@ -23,7 +23,7 @@ import {
   TEST_DATABASES,
   testStorage,
   type TestDatabase,
-} from "./databases.js";
+} from "./_helpers/databases.js";
 import {
   ADT_A01,
   captureLogger,
@@ -32,8 +32,8 @@ import {
   LAB_TRANSFORM,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
-import { MemoryStore } from "./memory-store.js";
+} from "./_helpers/helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
 
 const closables: { close(): Promise<void> }[] = [];
 

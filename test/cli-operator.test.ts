@@ -11,7 +11,7 @@ import { isEncrypted, isEncryptedText } from "../src/encryption/envelope.js";
 import { generateKey } from "../src/encryption/keys.js";
 import { parseTime, safeError } from "../src/operator/commands.js";
 import { Store, type AuditEntry } from "../src/storage/store.js";
-import { freshBench, RECORD_HOOK } from "./extension-helpers.js";
+import { freshBench, RECORD_HOOK } from "./_helpers/extension-helpers.js";
 import {
   ADT_A01,
   ADT_A08,
@@ -20,7 +20,7 @@ import {
   dropFile,
   LAB_TRANSFORM,
   makeProject,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

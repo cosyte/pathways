@@ -9,14 +9,21 @@ import {
   type MllpDestinationOptions,
 } from "../src/connectors/mllp.js";
 import { DeliveryRejected } from "../src/connectors/types.js";
-import { ADT_A01 } from "./helpers.js";
-import { ackText, controlIdOf, OPENSSL, startPeer, TLS_TESTS, type Peer } from "./mllp-helpers.js";
+import { ADT_A01 } from "./_helpers/helpers.js";
+import {
+  ackText,
+  controlIdOf,
+  OPENSSL,
+  startPeer,
+  TLS_TESTS,
+  type Peer,
+} from "./_helpers/mllp-helpers.js";
 import {
   CLOSED_PORT,
   makeCertificates,
   removeCertificates,
   type Certificates,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 const peers: Peer[] = [];
 const destinations: MllpDestination[] = [];

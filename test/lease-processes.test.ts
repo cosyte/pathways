@@ -34,8 +34,8 @@ import {
   testStorage,
   type TestDatabase,
   type TestStorage,
-} from "./databases.js";
-import { cleanUp, dropFile, makeProject } from "./helpers.js";
+} from "./_helpers/databases.js";
+import { cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
 
 const children: ChildProcess[] = [];
 

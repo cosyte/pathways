@@ -17,7 +17,7 @@ import type {
   TransformOutput,
   X12Interchange,
 } from "../src/index.js";
-import { ADT_A01, ADT_A08, CCDA_DOCUMENT, FHIR_PATIENT, X12_270 } from "./helpers.js";
+import { ADT_A01, ADT_A08, CCDA_DOCUMENT, FHIR_PATIENT, X12_270 } from "./_helpers/helpers.js";
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 const text = (body: Uint8Array | undefined): string => new TextDecoder().decode(body);

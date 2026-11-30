@@ -33,10 +33,10 @@ import {
   testStorage,
   type TestDatabase,
   type TestStorage,
-} from "./databases.js";
-import { cleanUp, makeProject } from "./helpers.js";
+} from "./_helpers/databases.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
-const CHILD = join(import.meta.dirname, "receive-keys.ts");
+const CHILD = join(import.meta.dirname, "_helpers", "receive-keys.ts");
 
 const stores: Store[] = [];
 const connections: Kysely<Tables>[] = [];

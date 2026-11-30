@@ -26,7 +26,7 @@ import {
   LAB_TRANSFORM,
   makeProject,
   X12_270,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

@@ -20,7 +20,7 @@ import {
   TEST_DATABASES,
   testStorage,
   type TestDatabase,
-} from "./databases.js";
+} from "./_helpers/databases.js";
 import {
   ADT_A01,
   captureLogger,
@@ -28,7 +28,7 @@ import {
   dropFile,
   LAB_TRANSFORM,
   makeProject,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 const stores: Store[] = [];
 

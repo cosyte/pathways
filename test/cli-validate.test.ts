@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { EXIT, run } from "../src/cli.js";
-import { captureLogger, cleanUp, LAB_TRANSFORM, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, LAB_TRANSFORM, makeProject } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

@@ -21,7 +21,7 @@ import { EncryptedStore } from "../src/encryption/encrypted-store.js";
 import { KEY_BYTES, LocalKeyProvider } from "../src/encryption/keys.js";
 import { Engine } from "../src/engine/engine.js";
 import { Store } from "../src/storage/store.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 afterEach(async () => {
   vi.restoreAllMocks();

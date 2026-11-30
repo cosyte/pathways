@@ -20,7 +20,14 @@ import {
   jsonDifference,
   locate,
 } from "../src/operator/difference.js";
-import { ADT_A01, ADT_A08, captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
+import {
+  ADT_A01,
+  ADT_A08,
+  captureLogger,
+  cleanUp,
+  dropFile,
+  makeProject,
+} from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

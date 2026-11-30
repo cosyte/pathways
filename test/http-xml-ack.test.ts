@@ -10,14 +10,14 @@ import { HttpDestination, type HttpDestinationOptions } from "../src/connectors/
 import { RetryableError } from "../src/connectors/http-core.js";
 import { DeliveryRejected } from "../src/connectors/types.js";
 import { connectorsFor } from "../src/engine/engine.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 import {
   makeCertificates,
   receiver,
   removeCertificates,
   type Certificates,
   type Receiver,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 // The XML reader, watched so a test can count how often the message sent is read.
 const parses = vi.hoisted(() => ({ texts: [] as string[] }));
