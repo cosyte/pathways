@@ -28,7 +28,6 @@ version is 0.0.x, and a release may still change a key or an API, which its chan
 - [Why this exists](#why-this-exists)
 - [Status](#status)
 - [What the latest release ships](#what-the-latest-release-ships)
-- [In the next release](#in-the-next-release)
 - [Install](#install)
 - [Usage](#usage)
 - [Documentation](#documentation)
@@ -179,17 +178,9 @@ What follows is in the latest release, the one on npm:
   (`HL7_NO_MSH_SEGMENT`, `FHIR_MALFORMED_JSON`, `HL7_BATCH_COUNT_MISMATCH`), and a transform
   receives the 0.2 models: an HL7 v2 dot-path counts a field repetition from 1, `withField`
   replaces `setField`, and a FHIR resource is frozen. C-CDA stays on `@cosyte/ccda` 0.1.
-
----
-
-## In the next release
-
-These are on `main` and land in the next release:
-
 - **Two engines started at once agree on a node id.** When two engines start together in a project
   that sets no `node.id`, the second now takes the id the first writes, where it used to run under
   one of its own that was never saved.
-  <!-- changesets: node-id-race -->
 
 ---
 

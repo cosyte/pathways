@@ -1,5 +1,12 @@
 # @cosyte/pathways
 
+## 0.0.8
+
+### Patch Changes
+
+- 5d69112: Two engines started at once in one project with no `node.id` now agree on one node id. The second used to read the id file while the first had made it and not yet written it, and so ran under an id of its own that was never saved.
+- 5d69112: The README now follows the layout every Cosyte package README shares: the package name as its title, four badges (npm version, CI, license, Node), and the sections Why this exists, Status, Install and Usage in that order, with a link to docs.cosyte.com/pathways. Its Status names the release line rather than an exact version.
+
 ## 0.0.7
 
 ### Patch Changes
