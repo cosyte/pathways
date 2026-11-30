@@ -17,6 +17,10 @@ dist/
 /schema/
 coverage/
 
+# Mutation testing (StrykerJS): the reports and the sandbox it runs in
+reports/
+.stryker-tmp/
+
 # Dependencies (also in .gitignore; prettier additionally skips node_modules by default)
 node_modules/
 .pnpm-store/

@@ -48,15 +48,16 @@ every pull request to Pathways, CI checks that:
 - every test passes on Node.js 24 and 26 on Linux, and on Node.js 24 on Windows and macOS, and the
   storage, engine and operator tests and the crash tests pass on all five databases;
 - the packed package installs and runs on Linux, Windows and macOS;
-- coverage stays at or above its floor in `vitest.config.ts`, which only rises;
+- coverage stays at or above its floor in `quality-floor.json`, which only rises;
+- every line the change adds or edits that coverage counts has run under test, and every mutant
+  StrykerJS makes on those lines is killed, or an inline comment names why it cannot be;
 - the PHI scan, the docs checks and CodeQL find nothing.
 
 A change in behavior also comes with a test that fails without it and passes with it, which review
 checks.
 
-Two parts of the standard are not yet run on Pathways, and we say so rather than claim them: the
-coverage of a change's own lines is read in review, not by a gate, and there is no mutation run, so
-no mutation floor. Both join when Pathways adopts the standard's ratchet.
+Twice a week a full mutation run mutates every source file. Its score has no floor yet: the floor
+is written from the first full run's measured score, and from then on only rises.
 
 ## How each one runs
 

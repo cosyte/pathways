@@ -37,13 +37,22 @@ jobs:
   # packed package on all three systems. The full reading, the budgets and the profile are in
   # bench-reading.yml. Every caller of a shared workflow, in every file here, names one published
   # reference, and they move together: test/package.test.ts fails when two differ. The shared jobs
-  # this caller leaves out (bun, deno, coverage-ratchet, mutation) stay off, as their inputs default to.
+  # this caller leaves out (bun, deno) stay off, as their inputs default to.
+  #
+  # The testing standard's two jobs run beside `verify` too:
+  # - `coverage-ratchet`: `pnpm test:coverage`, then `cosyte-ratchet` holds coverage to
+  #   quality-floor.json and, on a pull request, every changed line coverage counts to having run;
+  # - `mutation` (pull requests only): StrykerJS mutates the lines the change added or edited, with
+  #   stryker.config.mjs, and every mutant there must be killed. weekly-mutation.yml runs it over
+  #   every source file.
   ci:
     uses: cosyte/.github/.github/workflows/ci.yml@8c4385954cad27276f39241deb085b397e9cf837 # workflows-2026-11-29-8c4385954cad
     with:
       run-phi-scan: true
       node-versions: '["24", "26"]'
       expect-unpublished-deps: ""
+      run-coverage-ratchet: true
+      run-mutation: true
       run-scaling-gate: true
       run-bench-compare: true
       bench-suites: bench/pathways.bench.mjs
