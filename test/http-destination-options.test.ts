@@ -16,8 +16,8 @@ import {
 import { DeliveryRejected } from "../src/connectors/types.js";
 import { Engine } from "../src/engine/engine.js";
 import { Store, type MessageStore } from "../src/storage/store.js";
-import { ADT_A01, captureLogger, cleanUp, LAB_TRANSFORM, makeProject } from "./helpers.js";
-import { MemoryStore } from "./memory-store.js";
+import { ADT_A01, captureLogger, cleanUp, LAB_TRANSFORM, makeProject } from "./_helpers/helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
 import {
   makeCertificates,
   receiver,
@@ -25,7 +25,7 @@ import {
   status,
   type Certificates,
   type Receiver,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 const receivers: Receiver[] = [];
 const destinations: HttpDestination[] = [];

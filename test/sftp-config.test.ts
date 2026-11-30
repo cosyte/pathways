@@ -10,8 +10,8 @@ import { fingerprint } from "../src/connectors/known-hosts.js";
 import type { MessageSink } from "../src/connectors/types.js";
 import { connectorsFor } from "../src/engine/engine.js";
 import { secretUses } from "../src/secrets/sources.js";
-import { fakeServer, fakeSsh2, resetFakeServer } from "./fake-ssh2.js";
-import { captureLogger, cleanUp, makeProject, usePlatform } from "./helpers.js";
+import { fakeServer, fakeSsh2, resetFakeServer } from "./_helpers/fake-ssh2.js";
+import { captureLogger, cleanUp, makeProject, usePlatform } from "./_helpers/helpers.js";
 
 vi.mock("ssh2", () => fakeSsh2);
 

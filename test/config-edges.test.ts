@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ConfigError, loadProject } from "../src/config/load.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 /** Paths the file system says do not exist, though they do: a folder removed meanwhile. */
 const gone = new Set<string>();

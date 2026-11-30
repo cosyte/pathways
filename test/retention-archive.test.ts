@@ -26,8 +26,14 @@ import { Engine } from "../src/engine/engine.js";
 import { runRetention, type RetentionOptions } from "../src/operator/retention.js";
 import { dialectFor } from "../src/storage/dialects.js";
 import type { MessageStore, RetentionStore } from "../src/storage/store.js";
-import { available, closeAdmins, dropDatabases, TEST_DATABASES, testStorage } from "./databases.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import {
+  available,
+  closeAdmins,
+  dropDatabases,
+  TEST_DATABASES,
+  testStorage,
+} from "./_helpers/databases.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const DAY = 86_400_000;
 const closers: (() => Promise<void>)[] = [];

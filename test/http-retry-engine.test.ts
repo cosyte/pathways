@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadProject } from "../src/config/load.js";
 import { Engine, RETRY_MAX_MS, retryWait } from "../src/engine/engine.js";
 import { Store } from "../src/storage/store.js";
-import { freshBench, RECORD_HOOK } from "./extension-helpers.js";
+import { freshBench, RECORD_HOOK } from "./_helpers/extension-helpers.js";
 import {
   ADT_A01,
   captureLogger,
@@ -14,8 +14,8 @@ import {
   dropFile,
   LAB_TRANSFORM,
   makeProject,
-} from "./helpers.js";
-import { receiver, status, type Receiver } from "./net-helpers.js";
+} from "./_helpers/helpers.js";
+import { receiver, status, type Receiver } from "./_helpers/net-helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

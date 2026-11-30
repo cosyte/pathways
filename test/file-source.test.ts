@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { CLAIMED_DIR, FileSource, PROCESSED_DIR } from "../src/connectors/file.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
-import { cleanUp, dropFile, holdExclusively, makeProject, usePlatform } from "./helpers.js";
+import {
+  cleanUp,
+  dropFile,
+  holdExclusively,
+  makeProject,
+  usePlatform,
+} from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { EXIT, run } from "../src/cli.js";
 import { generateKey } from "../src/encryption/keys.js";
 import { ENGINE_LEASE, Store, type AuditEntry } from "../src/storage/store.js";
-import { MEMORY_STORE_FILE } from "./extension-helpers.js";
+import { MEMORY_STORE_FILE } from "./_helpers/extension-helpers.js";
 import {
   ADT_A01,
   captureLogger,
@@ -20,8 +20,8 @@ import {
   dropFile,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
-import { onPickedPorts, orTaken } from "./net-helpers.js";
+} from "./_helpers/helpers.js";
+import { onPickedPorts, orTaken } from "./_helpers/net-helpers.js";
 
 afterEach(cleanUp);
 
@@ -35,7 +35,7 @@ beforeEach(async () => {
 });
 
 const KEYS = "encryption:\n  keys: [{ id: test, file: ./test.key }]\n  current: test\n";
-const LEASED_STORE_FILE = join(import.meta.dirname, "lease-memory-store.ts");
+const LEASED_STORE_FILE = join(import.meta.dirname, "_helpers", "lease-memory-store.ts");
 const CHANNEL =
   "source:\n  file: { dir: ../../data/inbox, minAge: 0 }\ndestinations:\n  - file: { dir: ../../data/out }\n";
 

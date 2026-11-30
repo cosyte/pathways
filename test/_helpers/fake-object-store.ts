@@ -4,7 +4,7 @@ import {
   type ObjectPage,
   type ObjectStore,
   objectFailure,
-} from "../src/connectors/object-store.js";
+} from "../../src/connectors/object-store.js";
 
 /** One object held by the {@link FakeObjectStore}. */
 interface Held {

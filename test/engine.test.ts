@@ -29,7 +29,7 @@ import {
   TEST_DATABASES,
   testStorage,
   type TestDatabase,
-} from "./databases.js";
+} from "./_helpers/databases.js";
 import {
   ADT_A01,
   ADT_A08,
@@ -42,7 +42,7 @@ import {
   makeProject,
   X12_270,
   type LogEvent,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

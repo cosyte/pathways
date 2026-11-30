@@ -21,8 +21,14 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { generateKey } from "../src/encryption/keys.js";
 import { Store } from "../src/storage/store.js";
-import { leaseLapsed } from "./databases.js";
-import { ADT_A01, cleanUp, dropFileWhileRunning, LAB_TRANSFORM, makeProject } from "./helpers.js";
+import { leaseLapsed } from "./_helpers/databases.js";
+import {
+  ADT_A01,
+  cleanUp,
+  dropFileWhileRunning,
+  LAB_TRANSFORM,
+  makeProject,
+} from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

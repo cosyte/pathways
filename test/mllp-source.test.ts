@@ -16,9 +16,9 @@ import {
   joinedResults,
   SECOND_HEADER_BEHIND,
   SECOND_HEADER_JOINED,
-} from "./helpers.js";
-import { errOf, exchange, msaOf, OPENSSL, TLS_TESTS } from "./mllp-helpers.js";
-import { makeCertificates, removeCertificates, type Certificates } from "./net-helpers.js";
+} from "./_helpers/helpers.js";
+import { errOf, exchange, msaOf, OPENSSL, TLS_TESTS } from "./_helpers/mllp-helpers.js";
+import { makeCertificates, removeCertificates, type Certificates } from "./_helpers/net-helpers.js";
 
 const sources: MllpSource[] = [];
 

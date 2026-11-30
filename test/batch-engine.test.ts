@@ -8,7 +8,7 @@ import { Engine } from "../src/engine/engine.js";
 import { AuditLog } from "../src/operator/audit.js";
 import { type MessageStore, Store } from "../src/storage/store.js";
 import { runChannelTests } from "../src/testing/run-tests.js";
-import { ADT_A01, captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
+import { ADT_A01, captureLogger, cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

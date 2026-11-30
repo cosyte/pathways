@@ -17,13 +17,13 @@ import {
   type TcpReply,
 } from "../src/connectors/tcp.js";
 import { DeliveryRejected } from "../src/connectors/types.js";
-import { OPENSSL, TLS_TESTS } from "./mllp-helpers.js";
+import { OPENSSL, TLS_TESTS } from "./_helpers/mllp-helpers.js";
 import {
   CLOSED_PORT,
   makeCertificates,
   removeCertificates,
   type Certificates,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 const hex = (text: string): Buffer => Buffer.from(text, "hex");
 const text = (value: string): Buffer => Buffer.from(value, "latin1");

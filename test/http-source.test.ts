@@ -4,8 +4,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { HttpSource, type HttpSourceOptions } from "../src/connectors/http.js";
 import type { MessageSink } from "../src/connectors/types.js";
-import { ADT_A01 } from "./helpers.js";
-import { makeCertificates, removeCertificates, send, type Certificates } from "./net-helpers.js";
+import { ADT_A01 } from "./_helpers/helpers.js";
+import {
+  makeCertificates,
+  removeCertificates,
+  send,
+  type Certificates,
+} from "./_helpers/net-helpers.js";
 
 const TOKEN = "synthetic-token-0123456789abcdef";
 const AUTH = { Authorization: `Bearer ${TOKEN}` };

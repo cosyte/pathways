@@ -11,9 +11,15 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { EncryptedStore, UnencryptedStore } from "../src/encryption/encrypted-store.js";
 import { KEY_BYTES, LocalKeyProvider } from "../src/encryption/keys.js";
 import { nodeStore, type NodeInfo, type NodeRow, type Store } from "../src/storage/store.js";
-import { available, closeAdmins, dropDatabases, TEST_DATABASES, testStorage } from "./databases.js";
-import { cleanUp, makeProject } from "./helpers.js";
-import { MemoryStore } from "./memory-store.js";
+import {
+  available,
+  closeAdmins,
+  dropDatabases,
+  TEST_DATABASES,
+  testStorage,
+} from "./_helpers/databases.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
 
 const stores: Store[] = [];
 

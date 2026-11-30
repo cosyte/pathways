@@ -22,7 +22,7 @@ import {
   SECOND_HEADER_BEHIND,
   SECOND_HEADER_JOINED,
   type LogEvent,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 import {
   CLOSED_PORT,
   makeCertificates,
@@ -36,7 +36,7 @@ import {
   type Certificates,
   type PickOptions,
   type Receiver,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 const TOKEN = "synthetic-token-0123456789abcdef";
 const HEALTH_TOKEN = "synthetic-health-token-0123456789";

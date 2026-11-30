@@ -42,7 +42,7 @@ import {
   type WorkerFormat,
 } from "../src/engine/worker-entry.js";
 import { Store } from "../src/storage/store.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 interface CorpusEntry {
   readonly id: string;

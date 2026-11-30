@@ -17,7 +17,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { run } from "../src/cli.js";
 import { expectedName } from "../src/testing/run-tests.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 interface CorpusEntry {
   readonly id: string;

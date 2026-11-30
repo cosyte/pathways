@@ -49,7 +49,7 @@ EMAILDOMAIN cosyte.com
 EMAILDOMAIN openssh.com
 
 # --- Synthetic person-name tokens ---
-# The test patient every fixture in this repository uses: test/helpers.ts (HL7
+# The test patient every fixture in this repository uses: test/_helpers/helpers.ts (HL7
 # v2, FHIR, X12 and C-CDA) and scripts/bench.ts. Obviously not a person.
 NAME TESTPATIENT
 NAME ALPHA

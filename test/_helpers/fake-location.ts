@@ -6,7 +6,7 @@ import type {
   FileStat,
   Location,
   OpenFile,
-} from "../src/connectors/file-system.js";
+} from "../../src/connectors/file-system.js";
 
 /** One file in a {@link FakeLocation}: its bytes, its modification time and its id. */
 interface FakeFile {

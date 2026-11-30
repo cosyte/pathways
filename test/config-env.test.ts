@@ -17,7 +17,7 @@ import {
 import { AuditLog } from "../src/operator/audit.js";
 import { configFingerprints, recordConfigChanges } from "../src/operator/config-audit.js";
 import { Store } from "../src/storage/store.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 /**
  * Settings written as `{ env: NAME, default? }`: read from the environment named when the project

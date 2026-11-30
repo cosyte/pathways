@@ -17,7 +17,7 @@ import { NODE_ID_FILE } from "../src/engine/nodes.js";
 import { generateKey } from "../src/encryption/keys.js";
 import { Store, type AuditEntry, type NodeInfo, type NodeRow } from "../src/storage/store.js";
 import { VERSION } from "../src/version.js";
-import { MEMORY_STORE_FILE } from "./extension-helpers.js";
+import { MEMORY_STORE_FILE } from "./_helpers/extension-helpers.js";
 import {
   ADT_A01,
   captureLogger,
@@ -25,11 +25,11 @@ import {
   dropFile,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 
-const NODE_STORE_FILE = join(import.meta.dirname, "node-memory-store.ts");
+const NODE_STORE_FILE = join(import.meta.dirname, "_helpers", "node-memory-store.ts");
 
 // The node store's rows outlive a test, as a database's would: each test starts with none. The CLI
 // loads the module by its file URL, so this import is the same instance.

@@ -3,9 +3,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { ConfigError, loadProject } from "../src/config/load.js";
 import { Engine } from "../src/engine/engine.js";
 import { Store } from "../src/storage/store.js";
-import { eventually, freshBench, LIST_DESTINATION, POLL_SOURCE } from "./extension-helpers.js";
-import { captureLogger, cleanUp, makeProject, type LogEvent } from "./helpers.js";
-import { TLS_TESTS } from "./mllp-helpers.js";
+import {
+  eventually,
+  freshBench,
+  LIST_DESTINATION,
+  POLL_SOURCE,
+} from "./_helpers/extension-helpers.js";
+import { captureLogger, cleanUp, makeProject, type LogEvent } from "./_helpers/helpers.js";
+import { TLS_TESTS } from "./_helpers/mllp-helpers.js";
 import {
   makeCertificates,
   receiver,
@@ -13,7 +18,7 @@ import {
   status,
   type Certificates,
   type Receiver,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

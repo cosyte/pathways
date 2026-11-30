@@ -8,10 +8,10 @@ import { SmtpDestination } from "../src/connectors/smtp.js";
 import { connectorsFor, Engine } from "../src/engine/engine.js";
 import { secretUses } from "../src/secrets/sources.js";
 import { Store } from "../src/storage/store.js";
-import { ADT_A01, captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
-import { OPENSSL } from "./mllp-helpers.js";
-import { makeCertificates, removeCertificates, type Certificates } from "./net-helpers.js";
-import { startPeer, type Peer, type PeerOptions } from "./smtp-peer.js";
+import { ADT_A01, captureLogger, cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
+import { OPENSSL } from "./_helpers/mllp-helpers.js";
+import { makeCertificates, removeCertificates, type Certificates } from "./_helpers/net-helpers.js";
+import { startPeer, type Peer, type PeerOptions } from "./_helpers/smtp-peer.js";
 
 const peers: Peer[] = [];
 const engines: Engine[] = [];

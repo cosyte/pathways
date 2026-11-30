@@ -17,7 +17,7 @@ import {
   dropFile,
   LAB_TRANSFORM,
   makeProject,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 import {
   CLOSED_PORT,
   onPickedPorts,
@@ -27,7 +27,7 @@ import {
   send,
   status,
   type PickOptions,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 afterEach(cleanUp);
 

@@ -22,8 +22,8 @@ import {
   TEST_DATABASES,
   testStorage,
   type TestDatabase,
-} from "./databases.js";
-import { ADT_A01, captureLogger, cleanUp, LAB_TRANSFORM, makeProject } from "./helpers.js";
+} from "./_helpers/databases.js";
+import { ADT_A01, captureLogger, cleanUp, LAB_TRANSFORM, makeProject } from "./_helpers/helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

@@ -20,8 +20,8 @@ import {
   writeCsv,
   type CsvSettings,
 } from "../src/engine/worker-entry.js";
-import { TEST_DATABASES, testStorage } from "./databases.js";
-import { captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
+import { TEST_DATABASES, testStorage } from "./_helpers/databases.js";
+import { captureLogger, cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
 
 // Every cell below is synthetic: codes and names that are plainly fake.
 

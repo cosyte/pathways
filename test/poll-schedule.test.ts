@@ -13,7 +13,7 @@ import {
 } from "../src/config/schema.js";
 import { deliveryDeadlineMs, LIVE_GRACE_MS, livenessBoundMs } from "../src/engine/engine.js";
 import { nextPollAt, pollOf } from "../src/engine/schedule.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

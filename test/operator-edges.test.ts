@@ -19,8 +19,8 @@ import {
   type OperatorContext,
 } from "../src/operator/commands.js";
 import { Store, type MessageStore, type RequeueResult } from "../src/storage/store.js";
-import { ADT_A01, cleanUp, LAB_TRANSFORM, makeProject } from "./helpers.js";
-import { MemoryStore } from "./memory-store.js";
+import { ADT_A01, cleanUp, LAB_TRANSFORM, makeProject } from "./_helpers/helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
 
 const stores: Store[] = [];
 afterEach(async () => {

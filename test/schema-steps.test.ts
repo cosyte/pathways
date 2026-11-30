@@ -27,8 +27,8 @@ import {
   TEST_DATABASES,
   testStorage,
   type TestDatabase,
-} from "./databases.js";
-import { cleanUp, makeProject } from "./helpers.js";
+} from "./_helpers/databases.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const open: Kysely<unknown>[] = [];
 

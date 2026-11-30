@@ -342,7 +342,7 @@ describe("phi-scan fields: each format's identifying fields are caught", () => {
 
 describe("phi-scan fields: the allow-list declares synthetic tokens, file by file content", () => {
   it("clears the test patient in every format, and only because the allow-list declares it", () => {
-    const helpers = readFileSync(join(REPO_ROOT, "test", "helpers.ts"), "utf8");
+    const helpers = readFileSync(join(REPO_ROOT, "test", "_helpers", "helpers.ts"), "utf8");
     const undeclared = detect(helpers, EMPTY).fields;
     // The same file, read with nothing declared: every format's fields are found in it.
     for (const field of [

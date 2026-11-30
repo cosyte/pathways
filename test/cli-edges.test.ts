@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EXIT, run, type CliIo } from "../src/cli.js";
 import { generateKey } from "../src/encryption/keys.js";
-import { MEMORY_STORE_FILE } from "./extension-helpers.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { MEMORY_STORE_FILE } from "./_helpers/extension-helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 afterEach(async () => {
   vi.unstubAllEnvs();

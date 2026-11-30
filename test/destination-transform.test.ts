@@ -47,9 +47,15 @@ import {
   TEST_DATABASES,
   testStorage,
   type TestDatabase,
-} from "./databases.js";
-import { captureLogger, cleanUp, dropFile, makeProject, type LogEvent } from "./helpers.js";
-import { MemoryStore } from "./memory-store.js";
+} from "./_helpers/databases.js";
+import {
+  captureLogger,
+  cleanUp,
+  dropFile,
+  makeProject,
+  type LogEvent,
+} from "./_helpers/helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
 
 const workers: ChannelWorker[] = [];
 const engines: Engine[] = [];

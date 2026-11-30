@@ -4,14 +4,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { HttpSource, type HttpSourceOptions } from "../src/connectors/http.js";
 import { HL7_MEDIA_TYPES, hl7MediaType, normalisePath } from "../src/connectors/http-path.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
-import { ADT_A01 } from "./helpers.js";
+import { ADT_A01 } from "./_helpers/helpers.js";
 import {
   makeCertificates,
   removeCertificates,
   send,
   type Answer,
   type Certificates,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 // A synthetic sender against each rule of the HTTP source's options: HL7 over HTTP acknowledgements,
 // methods, several paths and a configured response. Every message is the synthetic ADT^A01.

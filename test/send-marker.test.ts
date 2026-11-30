@@ -25,9 +25,9 @@ import {
   freshDatabase,
   TEST_DATABASES,
   type TestDatabase,
-} from "./databases.js";
-import { freshBench, RECORD_HOOK } from "./extension-helpers.js";
-import { captureLogger, cleanUp, makeProject, type LogEvent } from "./helpers.js";
+} from "./_helpers/databases.js";
+import { freshBench, RECORD_HOOK } from "./_helpers/extension-helpers.js";
+import { captureLogger, cleanUp, makeProject, type LogEvent } from "./_helpers/helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

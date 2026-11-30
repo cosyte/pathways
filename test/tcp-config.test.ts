@@ -18,8 +18,8 @@ import { TcpDestination, TcpSource } from "../src/connectors/tcp.js";
 import { connectorsFor, deliveryDeadlineMs, Engine } from "../src/engine/engine.js";
 import { ExtensionLoadError } from "../src/extensions/load.js";
 import { Store } from "../src/storage/store.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
-import { CLOSED_PORT, onPickedPorts, sourceListening } from "./net-helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
+import { CLOSED_PORT, onPickedPorts, sourceListening } from "./_helpers/net-helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

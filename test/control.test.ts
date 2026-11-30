@@ -32,7 +32,7 @@ import {
   dropFile,
   LAB_TRANSFORM,
   makeProject,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 const unix = process.platform !== "win32";
 const servers: ControlServer[] = [];

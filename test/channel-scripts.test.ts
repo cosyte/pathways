@@ -26,8 +26,8 @@ import {
 } from "../src/engine/worker-entry.js";
 import { AuditLog } from "../src/operator/audit.js";
 import { recordEngineStart, recordEngineStop } from "../src/operator/engine-audit.js";
-import { MemoryStore } from "./memory-store.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const workers: ChannelWorker[] = [];
 const engines: Engine[] = [];
