@@ -158,14 +158,18 @@ store without it, `pathways start` refuses that channel.
 
 #### Database server
 
-| Key                | Type               | Default                          |
-| ------------------ | ------------------ | -------------------------------- |
-| `url`              | secret reference   | `{ env: PATHWAYS_DATABASE_URL }` |
-| `tls`              | [client TLS](#tls) | required unless `plaintext`      |
-| `plaintext`        | boolean            | `false`                          |
-| `pool.max`         | 1 to 1,000         | `10`                             |
-| `pool.idleTimeout` | duration           | `30s`                            |
-| `connectTimeout`   | duration           | `10s`                            |
+| Key                | Type                                   | Default                          |
+| ------------------ | -------------------------------------- | -------------------------------- |
+| `url`              | secret reference                       | `{ env: PATHWAYS_DATABASE_URL }` |
+| `tls`              | [client TLS](#tls)                     | required unless `plaintext`      |
+| `plaintext`        | boolean                                | `false`                          |
+| `pool.max`         | 1 to 1,000                             | `10`                             |
+| `pool.idleTimeout` | duration                               | `30s`                            |
+| `connectTimeout`   | duration                               | `10s`                            |
+| `auth`             | `password` or `entra`, PostgreSQL only | `password`                       |
+
+`auth: entra` signs in to PostgreSQL with a Microsoft Entra ID access token, for the user the URL
+names, with no password in the URL.
 
 See [Store messages in a database server](./store-messages-in-a-database.md).
 

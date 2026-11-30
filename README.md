@@ -28,6 +28,7 @@ version is 0.0.x, and a release may still change a key or an API, which its chan
 - [Why this exists](#why-this-exists)
 - [Status](#status)
 - [What the latest release ships](#what-the-latest-release-ships)
+- [In the next release](#in-the-next-release)
 - [Install](#install)
 - [Usage](#usage)
 - [Documentation](#documentation)
@@ -181,6 +182,19 @@ What follows is in the latest release, the one on npm:
 - **Two engines started at once agree on a node id.** When two engines start together in a project
   that sets no `node.id`, the second now takes the id the first writes, where it used to run under
   one of its own that was never saved.
+
+---
+
+## In the next release
+
+These are on `main` and land in the next release:
+
+- **PostgreSQL sign-in with Microsoft Entra ID.** `auth: entra` in a `storage.postgres` block signs
+  in to Azure Database for PostgreSQL with an access token for the managed identity Pathways runs
+  as, in place of a password, for `pathways start` and `pathways migrate`. The URL names the
+  database user and holds no password; a token is asked for again before it expires, and none
+  reaches a log or an error.
+  <!-- changesets: postgres-entra-auth -->
 
 ---
 
