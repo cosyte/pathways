@@ -30,7 +30,8 @@ const DIALECTS = {
   sqlserver: [MssqlAdapter, MssqlIntrospector, MssqlQueryCompiler],
 } as const;
 
-async function schemaFor(kind: keyof typeof DIALECTS): Promise<string[]> {
+/** Every statement the steps run on `kind`, on a database that never has anything yet. */
+async function statementsFor(kind: keyof typeof DIALECTS): Promise<string[]> {
   const [Adapter, Introspector, Compiler] = DIALECTS[kind];
   const dialect: Dialect = {
     createAdapter: () => new Adapter(),
@@ -48,6 +49,11 @@ async function schemaFor(kind: keyof typeof DIALECTS): Promise<string[]> {
   for (const migration of Object.values(migrations(kind))) await migration.up(db);
   await db.destroy();
   return statements;
+}
+
+/** The statements that change the database, without the reads that ask what it has already. */
+async function schemaFor(kind: keyof typeof DIALECTS): Promise<string[]> {
+  return (await statementsFor(kind)).filter((statement) => !statement.startsWith("select "));
 }
 
 const KINDS = Object.keys(DIALECTS) as (keyof typeof DIALECTS)[];
@@ -76,6 +82,38 @@ describe("the schema on each database", () => {
     expect(sqlserver).toBe(
       'create table "messages" ("id" bigint identity primary key, "channel" nvarchar(255) collate Latin1_General_100_BIN2 not null, "received_at" nvarchar(32) not null, "body" varbinary(max) not null, "status" nvarchar(32) collate Latin1_General_100_BIN2 not null, "error" nvarchar(max) collate Latin1_General_100_BIN2, "updated_at" nvarchar(32) not null)',
     );
+  });
+
+  it("asks for each change whether it is there already, in the connection's own schema", async () => {
+    const asked = await Promise.all(
+      KINDS.map(async (kind) => {
+        const statements = await statementsFor(kind);
+        for (const [i, statement] of statements.entries()) {
+          if (/^(?:create|alter)/.test(statement)) expect(statements[i - 1]).toMatch(/^select /);
+        }
+        return [...new Set(statements.filter((statement) => statement.startsWith("select ")))];
+      }),
+    );
+    const columns = (schema: string, table: string): string =>
+      `select COLUMN_NAME as name from INFORMATION_SCHEMA.COLUMNS where TABLE_SCHEMA = ${schema} and TABLE_NAME = ${table}`;
+    expect(asked).toEqual([
+      [
+        "select name from pragma_table_info(?)",
+        "select name from sqlite_master where type = 'index' and tbl_name = ? and name = ?",
+      ],
+      [
+        columns("current_schema()", "$1"),
+        "select indexname from pg_indexes where schemaname = current_schema() and tablename = $1 and indexname = $2",
+      ],
+      [
+        columns("database()", "?"),
+        "select INDEX_NAME from INFORMATION_SCHEMA.STATISTICS where TABLE_SCHEMA = database() and TABLE_NAME = ? and INDEX_NAME = ?",
+      ],
+      [
+        columns("schema_name()", "@1"),
+        "select name from sys.indexes where object_id = object_id(@1) and name = @2",
+      ],
+    ]);
   });
 
   it("compares text byte for byte on MySQL and SQL Server, in every table and added column", async () => {

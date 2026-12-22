@@ -138,6 +138,8 @@ function newer(a: string, b: string): string {
  * The steps as Kysely runs them: each step from {@link SCHEMA_INFO_STEP} on also writes its row in
  * `schema_info` (`SCHEMA_INFO_STEP` itself writes the rows of every step up to it), in the same
  * transaction and under the same lock as the step, so a step is recorded once, when it is applied.
+ * MySQL and MariaDB have no transaction around a step: one cut off before Kysely recorded it runs
+ * again, and writes only the rows that are not there.
  * A step with a `down` deletes its row again when Kysely takes it back down.
  *
  * @param steps Every step, by name.
@@ -169,10 +171,12 @@ export function recordedSteps(
       async up(db: Kysely<unknown>): Promise<void> {
         await step.up(db);
         const gate = db as Kysely<GateTables>;
-        const floors = await gate.selectFrom("schema_info").select("min_engine").execute();
-        let floor = floors.reduce((max, row) => newer(max, row.min_engine), FIRST_VERSION);
+        const found = await gate.selectFrom("schema_info").select(["step", "min_engine"]).execute();
+        const written = new Set(found.map((row) => row.step));
+        let floor = found.reduce((max, row) => newer(max, row.min_engine), FIRST_VERSION);
         const at = now().toISOString();
-        for (const row of rows) {
+        // On MySQL and MariaDB a run cut off here has written some of these rows already.
+        for (const row of rows.filter((name) => !written.has(name))) {
           const own = steps[row] as SchemaStep;
           if (own.tag === "contract") floor = newer(floor, own.minEngine);
           await gate
@@ -285,7 +289,8 @@ export async function readSchema(
 /**
  * Applies the steps named, in order, through Kysely's migrator, which holds its lock across
  * processes while it runs: a PostgreSQL advisory lock, MySQL's `get_lock`, or SQL Server's
- * `sp_getapplock`, each on the one connection that runs the steps. On SQLite, which Kysely does not
+ * `sp_getapplock`, each on the one connection that runs the steps. On MySQL and MariaDB it runs
+ * inside a lock of our own as well ({@link underMysqlLock}). On SQLite, which Kysely does not
  * lock, the steps run inside `begin immediate`, so a second process waits for the first. Inside the
  * lock the migrator reads again what was applied, so a step another process applied meanwhile is not
  * applied twice. Steps applied before keep their place; steps not named are left for later, even
@@ -309,14 +314,49 @@ export async function applySteps(
     getMigrations: () =>
       Promise.resolve(Object.fromEntries(Object.entries(steps).filter(([n]) => chosen.has(n)))),
   };
-  const migrator = new Migrator({ db, provider, allowUnorderedMigrations: true });
-  if (kind !== "sqlite") return (await migrator.migrateToLatest()).error;
+  const run = async (on: Kysely<unknown>): Promise<unknown> =>
+    (await new Migrator({ db: on, provider, allowUnorderedMigrations: true }).migrateToLatest())
+      .error;
+  if (kind === "mysql") return underMysqlLock(db, run);
+  if (kind !== "sqlite") return run(db);
   // Kysely's SQLite driver runs every query on one connection, so the migrator's run inside this.
   // A second process waits here for the first's steps, up to the driver's busy timeout.
   await sql`begin immediate`.execute(db);
-  const { error } = await migrator.migrateToLatest();
+  const error = await run(db);
   await sql.raw(error === undefined ? "commit" : "rollback").execute(db);
   return error;
+}
+
+/**
+ * Runs `run` on one connection of a MySQL or MariaDB database while that connection holds a lock
+ * named for the database. Kysely's migrator takes a lock too, but waits an hour for it at most and
+ * then runs without it, so an engine that started beside an index build of over an hour would have
+ * run the same steps next to it. This one is waited for until it is free. The server gives it back
+ * when the connection ends, once the statement a killed process left running is done.
+ *
+ * @returns What `run` returns, or an error when the server could not give the lock.
+ */
+async function underMysqlLock(
+  db: Kysely<unknown>,
+  run: (on: Kysely<unknown>) => Promise<unknown>,
+): Promise<unknown> {
+  return db.connection().execute(async (connection) => {
+    // The names are the server's, shared by its databases, and at most 64 characters long.
+    const name = sql`concat('pathways-schema-', md5(database()))`;
+    let held: number | null | undefined = 0;
+    while (held === 0) {
+      const { rows } = await sql<{
+        held: number | null;
+      }>`select get_lock(${name}, 60) as held`.execute(connection);
+      held = rows[0]?.held;
+    }
+    if (held !== 1) return new Error("the server could not give the migration lock");
+    try {
+      return await run(connection);
+    } finally {
+      await sql`select release_lock(${name})`.execute(connection);
+    }
+  });
 }
 
 /**

@@ -191,6 +191,34 @@ change above. Then:
 
 5. Check the engine: `pathways status`, and the health endpoint if you run one.
 
+### If an upgrade was interrupted
+
+A process can end while it applies schema steps: a container killed for taking too long to start, a
+host that restarts, a connection to the database that drops. What to do next is the same on every
+database: start the same version again, or run its `pathways migrate` again. It takes the migration
+lock, looks at what is there and applies what is missing. The schema and the data end as an upgrade
+nobody stopped leaves them.
+
+- **SQLite, PostgreSQL and SQL Server** apply the pending steps in one transaction. An interrupted
+  upgrade leaves the database as it was before, and the next start applies them all.
+- **MySQL and MariaDB** commit each change to a table by itself, so an interrupted upgrade can leave
+  part of a step made and the step not recorded. The next start passes over each table, column and
+  index that is there already and makes the rest.
+
+On MySQL and MariaDB, a statement the server was running when the process ended can go on until it is
+done, an index on a large table for one, and it keeps the migration lock until then. The next start
+waits for it. To see it, run `show processlist` on the server. Give the engine time to start: a
+supervisor that kills it on a short startup limit interrupts the upgrade again, though each start
+gets further than the last.
+
+**On Pathways 0.0.9 and earlier**, an upgrade interrupted on MySQL or MariaDB does not carry on.
+Every start after it, and `pathways migrate`, tries the half-made step from its first change, which
+the database refuses because it is there already, and stops with
+`the database schema could not be brought up to date` and a code such as `ER_DUP_FIELDNAME`,
+`ER_TABLE_EXISTS_ERROR`, `ER_DUP_KEYNAME` or `ER_DUP_ENTRY`. Install a later version than 0.0.9 and
+start it on the same database: it finishes the step. No message is lost, and you do not need to
+change a table by hand or restore a backup. On the other databases, start the version you have again.
+
 ## Roll back
 
 ### Back to a version that reads schema_info

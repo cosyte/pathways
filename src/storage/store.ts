@@ -23,6 +23,7 @@ import type { MessageMeta, MetaCondition, MetaTag } from "../encryption/blind-in
 import { processEnv } from "../env.js";
 import type { SecretReader } from "../secrets/resolve.js";
 import { faultPoint } from "../fault-points.js";
+import { changeOnce, type SchemaChange } from "./change-once.js";
 import { dialectFor, repeatsUniqueKey, type DriverImport } from "./dialects.js";
 import {
   ENGINE_LEASE,
@@ -2078,6 +2079,11 @@ export const QUEUED_AT_STEP = "0017-delivery-queued-at";
  * `pathways migrate --contract`. A release's code runs on its schema both before and after its own
  * contract steps.
  *
+ * Every step can run again from any point it was cut off at. MySQL and MariaDB commit each statement
+ * by itself, so there a step can be half made and not recorded: each change to a table is passed
+ * over when it is there already ({@link changeOnce}), and each update of rows writes the same values
+ * a second time.
+ *
  * @example
  * ```ts
  * const provider = { getMigrations: () => Promise.resolve(migrations("postgres")) };
@@ -2085,121 +2091,146 @@ export const QUEUED_AT_STEP = "0017-delivery-queued-at";
  */
 export function migrations(kind: StorageKind): Record<string, SchemaStep> {
   const t = COLUMN_TYPES[kind];
+  // Every change to a table goes through this, so a step cut off part way can run again.
+  const once = (db: Kysely<unknown>, change: SchemaChange): Promise<void> =>
+    changeOnce(db, kind, change);
   return {
     "0001-messages-and-deliveries": {
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema
-          .createTable("messages")
-          .addColumn("id", t.key, t.numbered)
-          .addColumn("channel", t.name, (col) => col.notNull())
-          .addColumn("received_at", t.time, (col) => col.notNull())
-          .addColumn("body", t.body, (col) => col.notNull())
-          .addColumn("status", t.status, (col) => col.notNull())
-          .addColumn("error", t.detail)
-          .addColumn("updated_at", t.time, (col) => col.notNull())
-          .$call(t.table)
-          .execute();
-        await db.schema
-          .createIndex("messages_by_channel_status")
-          .on("messages")
-          .columns(["channel", "status", "id"])
-          .execute();
-        await db.schema
-          .createTable("deliveries")
-          .addColumn("id", t.key, t.numbered)
-          .addColumn("message_id", t.int64, (col) => col.notNull().references("messages.id"))
-          .addColumn("channel", t.name, (col) => col.notNull())
-          .addColumn("destination", "integer", (col) => col.notNull())
-          .addColumn("seq", "integer", (col) => col.notNull())
-          .addColumn("body", t.body, (col) => col.notNull())
-          .addColumn("status", t.status, (col) => col.notNull())
-          .addColumn("attempts", "integer", (col) => col.notNull())
-          .addColumn("next_attempt_at", t.int64, (col) => col.notNull())
-          .addColumn("last_error", t.detail)
-          .addColumn("delivered_at", t.time)
-          .$call(t.table)
-          .execute();
-        await db.schema
-          .createIndex("deliveries_by_destination_status")
-          .on("deliveries")
-          .columns(["channel", "destination", "status", "id"])
-          .execute();
+        await once(
+          db,
+          db.schema
+            .createTable("messages")
+            .addColumn("id", t.key, t.numbered)
+            .addColumn("channel", t.name, (col) => col.notNull())
+            .addColumn("received_at", t.time, (col) => col.notNull())
+            .addColumn("body", t.body, (col) => col.notNull())
+            .addColumn("status", t.status, (col) => col.notNull())
+            .addColumn("error", t.detail)
+            .addColumn("updated_at", t.time, (col) => col.notNull())
+            .$call(t.table),
+        );
+        await once(
+          db,
+          db.schema
+            .createIndex("messages_by_channel_status")
+            .on("messages")
+            .columns(["channel", "status", "id"]),
+        );
+        await once(
+          db,
+          db.schema
+            .createTable("deliveries")
+            .addColumn("id", t.key, t.numbered)
+            .addColumn("message_id", t.int64, (col) => col.notNull().references("messages.id"))
+            .addColumn("channel", t.name, (col) => col.notNull())
+            .addColumn("destination", "integer", (col) => col.notNull())
+            .addColumn("seq", "integer", (col) => col.notNull())
+            .addColumn("body", t.body, (col) => col.notNull())
+            .addColumn("status", t.status, (col) => col.notNull())
+            .addColumn("attempts", "integer", (col) => col.notNull())
+            .addColumn("next_attempt_at", t.int64, (col) => col.notNull())
+            .addColumn("last_error", t.detail)
+            .addColumn("delivered_at", t.time)
+            .$call(t.table),
+        );
+        await once(
+          db,
+          db.schema
+            .createIndex("deliveries_by_destination_status")
+            .on("deliveries")
+            .columns(["channel", "destination", "status", "id"]),
+        );
       },
     },
     "0002-possible-duplicates": {
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
         // One column per statement: SQLite adds only one column per ALTER TABLE.
-        await db.schema.alterTable("messages").addColumn("dedup_key", t.name).execute();
-        await db.schema.alterTable("messages").addColumn("duplicate_of", t.int64).execute();
-        await db.schema
-          .createIndex("messages_by_channel_dedup_key")
-          .on("messages")
-          .columns(["channel", "dedup_key", "id"])
-          .execute();
+        await once(db, db.schema.alterTable("messages").addColumn("dedup_key", t.name));
+        await once(db, db.schema.alterTable("messages").addColumn("duplicate_of", t.int64));
+        await once(
+          db,
+          db.schema
+            .createIndex("messages_by_channel_dedup_key")
+            .on("messages")
+            .columns(["channel", "dedup_key", "id"]),
+        );
       },
     },
     [AUDIT_LOG_STEP]: {
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
         // Sizes are kept from now on; a message stored before has none, rather than a guess.
-        await db.schema.alterTable("messages").addColumn("size", t.int64).execute();
-        await db.schema
-          .alterTable("messages")
-          .addColumn("generation", "integer", (col) => col.notNull().defaultTo(0))
-          .execute();
-        await db.schema
-          .alterTable("deliveries")
-          .addColumn("generation", "integer", (col) => col.notNull().defaultTo(0))
-          .execute();
+        await once(db, db.schema.alterTable("messages").addColumn("size", t.int64));
+        await once(
+          db,
+          db.schema
+            .alterTable("messages")
+            .addColumn("generation", "integer", (col) => col.notNull().defaultTo(0)),
+        );
+        await once(
+          db,
+          db.schema
+            .alterTable("deliveries")
+            .addColumn("generation", "integer", (col) => col.notNull().defaultTo(0)),
+        );
         // A message's deliveries, for its state, a replay's checks and retention.
-        await db.schema
-          .createIndex("deliveries_by_message")
-          .on("deliveries")
-          .columns(["message_id", "status"])
-          .execute();
+        await once(
+          db,
+          db.schema
+            .createIndex("deliveries_by_message")
+            .on("deliveries")
+            .columns(["message_id", "status"]),
+        );
         // Append-only: nothing in Pathways updates or deletes a row of it.
-        await db.schema
-          .createTable("audit_log")
-          .addColumn("id", t.key, t.numbered)
-          .addColumn("at", t.time, (col) => col.notNull())
-          .addColumn("actor", t.name, (col) => col.notNull())
-          .addColumn("action", t.status, (col) => col.notNull())
-          .addColumn("outcome", t.status, (col) => col.notNull())
-          .addColumn("channel", t.name)
-          .addColumn("message_id", t.int64)
-          .addColumn("detail", t.detail)
-          .$call(t.table)
-          .execute();
-        await db.schema
-          .createIndex("audit_log_by_message")
-          .on("audit_log")
-          .columns(["message_id", "id"])
-          .execute();
+        await once(
+          db,
+          db.schema
+            .createTable("audit_log")
+            .addColumn("id", t.key, t.numbered)
+            .addColumn("at", t.time, (col) => col.notNull())
+            .addColumn("actor", t.name, (col) => col.notNull())
+            .addColumn("action", t.status, (col) => col.notNull())
+            .addColumn("outcome", t.status, (col) => col.notNull())
+            .addColumn("channel", t.name)
+            .addColumn("message_id", t.int64)
+            .addColumn("detail", t.detail)
+            .$call(t.table),
+        );
+        await once(
+          db,
+          db.schema
+            .createIndex("audit_log_by_message")
+            .on("audit_log")
+            .columns(["message_id", "id"]),
+        );
       },
     },
     "0004-idempotency-keys": {
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("messages").addColumn("idempotency_key", t.name).execute();
-        await db.schema
-          .createIndex("messages_by_channel_idempotency_key")
-          .on("messages")
-          .columns(["channel", "idempotency_key", "id"])
-          .execute();
+        await once(db, db.schema.alterTable("messages").addColumn("idempotency_key", t.name));
+        await once(
+          db,
+          db.schema
+            .createIndex("messages_by_channel_idempotency_key")
+            .on("messages")
+            .columns(["channel", "idempotency_key", "id"]),
+        );
       },
     },
     "0005-send-markers": {
       tag: "expand",
       // Expand only: three columns that may be null, which an older Pathways never reads.
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("deliveries").addColumn("sending_at", t.int64).execute();
-        await db.schema.alterTable("deliveries").addColumn("sending_attempt", "integer").execute();
-        await db.schema
-          .alterTable("deliveries")
-          .addColumn("interrupted_attempt", "integer")
-          .execute();
+        await once(db, db.schema.alterTable("deliveries").addColumn("sending_at", t.int64));
+        await once(db, db.schema.alterTable("deliveries").addColumn("sending_attempt", "integer"));
+        await once(
+          db,
+          db.schema.alterTable("deliveries").addColumn("interrupted_attempt", "integer"),
+        );
       },
     },
     "0006-leases": {
@@ -2209,16 +2240,18 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // first engine that asks for the lease. To roll it back, stop every engine and drop the
       // table; nothing else refers to it.
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema
-          .createTable("leases")
-          .addColumn("name", t.name, (col) => col.primaryKey())
-          .addColumn("owner", t.name, (col) => col.notNull())
-          .addColumn("host", t.name, (col) => col.notNull())
-          .addColumn("epoch", t.int64, (col) => col.notNull())
-          .addColumn("since", t.int64, (col) => col.notNull())
-          .addColumn("expires_at", t.int64, (col) => col.notNull())
-          .$call(t.table)
-          .execute();
+        await once(
+          db,
+          db.schema
+            .createTable("leases")
+            .addColumn("name", t.name, (col) => col.primaryKey())
+            .addColumn("owner", t.name, (col) => col.notNull())
+            .addColumn("host", t.name, (col) => col.notNull())
+            .addColumn("epoch", t.int64, (col) => col.notNull())
+            .addColumn("since", t.int64, (col) => col.notNull())
+            .addColumn("expires_at", t.int64, (col) => col.notNull())
+            .$call(t.table),
+        );
       },
     },
     [SCHEMA_INFO_STEP]: {
@@ -2228,16 +2261,18 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // its own row and those of every step before it.
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema
-          .createTable("schema_info")
-          .addColumn("step", t.name, (col) => col.primaryKey())
-          .addColumn("generation", "integer", (col) => col.notNull())
-          .addColumn("tag", t.status, (col) => col.notNull())
-          .addColumn("min_engine", t.status, (col) => col.notNull())
-          .addColumn("applied_by", t.status, (col) => col.notNull())
-          .addColumn("applied_at", t.time, (col) => col.notNull())
-          .$call(t.table)
-          .execute();
+        await once(
+          db,
+          db.schema
+            .createTable("schema_info")
+            .addColumn("step", t.name, (col) => col.primaryKey())
+            .addColumn("generation", "integer", (col) => col.notNull())
+            .addColumn("tag", t.status, (col) => col.notNull())
+            .addColumn("min_engine", t.status, (col) => col.notNull())
+            .addColumn("applied_by", t.status, (col) => col.notNull())
+            .addColumn("applied_at", t.time, (col) => col.notNull())
+            .$call(t.table),
+        );
       },
     },
     "0008-content-drop": {
@@ -2246,8 +2281,8 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // safe while deliveries are in flight. To roll it back, stop every engine and drop the two
       // columns; a message whose content was dropped then reads as one with an empty body.
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("messages").addColumn("content_hash", t.name).execute();
-        await db.schema.alterTable("messages").addColumn("content_dropped_at", t.time).execute();
+        await once(db, db.schema.alterTable("messages").addColumn("content_hash", t.name));
+        await once(db, db.schema.alterTable("messages").addColumn("content_dropped_at", t.time));
       },
     },
     "0009-channel-states": {
@@ -2256,13 +2291,15 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // channel then runs, and nothing else refers to it.
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema
-          .createTable("channel_states")
-          .addColumn("channel", t.name, (col) => col.primaryKey())
-          .addColumn("state", t.status, (col) => col.notNull())
-          .addColumn("changed_at", t.int64, (col) => col.notNull())
-          .$call(t.table)
-          .execute();
+        await once(
+          db,
+          db.schema
+            .createTable("channel_states")
+            .addColumn("channel", t.name, (col) => col.primaryKey())
+            .addColumn("state", t.status, (col) => col.notNull())
+            .addColumn("changed_at", t.int64, (col) => col.notNull())
+            .$call(t.table),
+        );
       },
     },
     "0010-message-meta": {
@@ -2272,27 +2309,30 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // the table and the column; nothing else refers to them.
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("messages").addColumn("meta", t.detail).execute();
-        await db.schema
-          .createTable("meta_index")
-          .addColumn("id", t.key, t.numbered)
-          .addColumn("message_id", t.int64, (col) => col.notNull())
-          .addColumn("channel", t.name, (col) => col.notNull())
-          .addColumn("index_name", t.name, (col) => col.notNull())
-          .addColumn("key_id", t.name, (col) => col.notNull())
-          .addColumn("tag", t.status, (col) => col.notNull())
-          .$call(t.table)
-          .execute();
-        await db.schema
-          .createIndex("meta_index_by_tag")
-          .on("meta_index")
-          .columns(["channel", "index_name", "tag", "message_id"])
-          .execute();
-        await db.schema
-          .createIndex("meta_index_by_message")
-          .on("meta_index")
-          .columns(["message_id"])
-          .execute();
+        await once(db, db.schema.alterTable("messages").addColumn("meta", t.detail));
+        await once(
+          db,
+          db.schema
+            .createTable("meta_index")
+            .addColumn("id", t.key, t.numbered)
+            .addColumn("message_id", t.int64, (col) => col.notNull())
+            .addColumn("channel", t.name, (col) => col.notNull())
+            .addColumn("index_name", t.name, (col) => col.notNull())
+            .addColumn("key_id", t.name, (col) => col.notNull())
+            .addColumn("tag", t.status, (col) => col.notNull())
+            .$call(t.table),
+        );
+        await once(
+          db,
+          db.schema
+            .createIndex("meta_index_by_tag")
+            .on("meta_index")
+            .columns(["channel", "index_name", "tag", "message_id"]),
+        );
+        await once(
+          db,
+          db.schema.createIndex("meta_index_by_message").on("meta_index").columns(["message_id"]),
+        );
       },
     },
     "0011-delivery-failed-at": {
@@ -2301,7 +2341,7 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // a newer Pathways makes. To roll it back, stop every engine and drop the column.
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("deliveries").addColumn("failed_at", t.time).execute();
+        await once(db, db.schema.alterTable("deliveries").addColumn("failed_at", t.time));
       },
     },
     "0012-nodes": {
@@ -2310,20 +2350,22 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // back, stop every engine and drop the table; nothing else refers to it.
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema
-          .createTable("nodes")
-          .addColumn("node", t.name, (col) => col.primaryKey())
-          .addColumn("host", t.name, (col) => col.notNull())
-          .addColumn("pid", t.int64, (col) => col.notNull())
-          .addColumn("started_at", t.int64, (col) => col.notNull())
-          .addColumn("version", t.status, (col) => col.notNull())
-          .addColumn("schema_generation", "integer")
-          .addColumn("role", t.status, (col) => col.notNull())
-          .addColumn("draining", "integer", (col) => col.notNull())
-          .addColumn("stale_after_ms", t.int64, (col) => col.notNull())
-          .addColumn("heartbeat_at", t.int64, (col) => col.notNull())
-          .$call(t.table)
-          .execute();
+        await once(
+          db,
+          db.schema
+            .createTable("nodes")
+            .addColumn("node", t.name, (col) => col.primaryKey())
+            .addColumn("host", t.name, (col) => col.notNull())
+            .addColumn("pid", t.int64, (col) => col.notNull())
+            .addColumn("started_at", t.int64, (col) => col.notNull())
+            .addColumn("version", t.status, (col) => col.notNull())
+            .addColumn("schema_generation", "integer")
+            .addColumn("role", t.status, (col) => col.notNull())
+            .addColumn("draining", "integer", (col) => col.notNull())
+            .addColumn("stale_after_ms", t.int64, (col) => col.notNull())
+            .addColumn("heartbeat_at", t.int64, (col) => col.notNull())
+            .$call(t.table),
+        );
       },
     },
     "0013-destination-keys": {
@@ -2333,12 +2375,14 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // drop the index and the column; deliveries are then found by place again.
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("deliveries").addColumn("destination_key", t.name).execute();
-        await db.schema
-          .createIndex("deliveries_by_destination_key")
-          .on("deliveries")
-          .columns(["channel", "destination_key", "status", "id"])
-          .execute();
+        await once(db, db.schema.alterTable("deliveries").addColumn("destination_key", t.name));
+        await once(
+          db,
+          db.schema
+            .createIndex("deliveries_by_destination_key")
+            .on("deliveries")
+            .columns(["channel", "destination_key", "status", "id"]),
+        );
       },
     },
     "0014-idempotency-claims": {
@@ -2353,7 +2397,7 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // column; nothing else refers to them.
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("messages").addColumn("idempotency_claim", t.name).execute();
+        await once(db, db.schema.alterTable("messages").addColumn("idempotency_claim", t.name));
         // The derived table is read whole before the update writes: MySQL refuses an update whose
         // subquery reads the table it changes, unless the subquery is materialized this way.
         await sql`update ${sql.table("messages")}
@@ -2365,17 +2409,19 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
               group by ${sql.ref("channel")}, ${sql.ref("idempotency_key")}
             ) as ${sql.ref("firsts")}
           )`.execute(db);
-        await db.schema
-          .createIndex("messages_by_channel_idempotency_claim")
-          .unique()
-          .on("messages")
-          .columns(["channel", "idempotency_claim"])
-          .$call((index) =>
-            kind === "sqlserver"
-              ? index.where(sql.ref("idempotency_claim"), "is not", null)
-              : index,
-          )
-          .execute();
+        await once(
+          db,
+          db.schema
+            .createIndex("messages_by_channel_idempotency_claim")
+            .unique()
+            .on("messages")
+            .columns(["channel", "idempotency_claim"])
+            .$call((index) =>
+              kind === "sqlserver"
+                ? index.where(sql.ref("idempotency_claim"), "is not", null)
+                : index,
+            ),
+        );
       },
     },
     "0015-channel-links": {
@@ -2386,16 +2432,18 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
         // One column per statement: SQLite adds only one column per ALTER TABLE.
-        await db.schema.alterTable("messages").addColumn("parent_channel", t.name).execute();
-        await db.schema.alterTable("messages").addColumn("parent_message", t.int64).execute();
-        await db.schema.alterTable("messages").addColumn("parent_delivery", t.int64).execute();
-        await db.schema.alterTable("messages").addColumn("parent_generation", "integer").execute();
-        await db.schema.alterTable("messages").addColumn("hops", "integer").execute();
-        await db.schema
-          .createIndex("messages_by_parent")
-          .on("messages")
-          .columns(["parent_message", "id"])
-          .execute();
+        await once(db, db.schema.alterTable("messages").addColumn("parent_channel", t.name));
+        await once(db, db.schema.alterTable("messages").addColumn("parent_message", t.int64));
+        await once(db, db.schema.alterTable("messages").addColumn("parent_delivery", t.int64));
+        await once(db, db.schema.alterTable("messages").addColumn("parent_generation", "integer"));
+        await once(db, db.schema.alterTable("messages").addColumn("hops", "integer"));
+        await once(
+          db,
+          db.schema
+            .createIndex("messages_by_parent")
+            .on("messages")
+            .columns(["parent_message", "id"]),
+        );
       },
     },
     "0016-settled": {
@@ -2406,14 +2454,16 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // the column.
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("messages").addColumn("settled_generation", "integer").execute();
+        await once(db, db.schema.alterTable("messages").addColumn("settled_generation", "integer"));
         // What the engine reads on every pass: the messages a replay left filtered or failed and
         // not yet settled, by channel, unsettled (null) and status, so it reads only those rows.
-        await db.schema
-          .createIndex("messages_by_channel_settled")
-          .on("messages")
-          .columns(["channel", "settled_generation", "status"])
-          .execute();
+        await once(
+          db,
+          db.schema
+            .createIndex("messages_by_channel_settled")
+            .on("messages")
+            .columns(["channel", "settled_generation", "status"]),
+        );
         const tables = db as unknown as Kysely<Tables>;
         await tables
           .updateTable("messages")
@@ -2432,10 +2482,10 @@ export function migrations(kind: StorageKind): Record<string, SchemaStep> {
       // drops the column and the step's record: stop every engine of this version first.
       tag: "expand",
       async up(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("deliveries").addColumn("queued_at", t.time).execute();
+        await once(db, db.schema.alterTable("deliveries").addColumn("queued_at", t.time));
       },
       async down(db: Kysely<unknown>): Promise<void> {
-        await db.schema.alterTable("deliveries").dropColumn("queued_at").execute();
+        await once(db, db.schema.alterTable("deliveries").dropColumn("queued_at"));
       },
     },
   };

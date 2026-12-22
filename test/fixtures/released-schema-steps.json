@@ -47,9 +47,7 @@
       "create index \"meta_index_by_tag\" on \"meta_index\" (\"channel\", \"index_name\", \"tag\", \"message_id\")",
       "create index \"meta_index_by_message\" on \"meta_index\" (\"message_id\")"
     ],
-    "0011-delivery-failed-at": [
-      "alter table \"deliveries\" add column \"failed_at\" text"
-    ],
+    "0011-delivery-failed-at": ["alter table \"deliveries\" add column \"failed_at\" text"],
     "0012-nodes": [
       "create table \"nodes\" (\"node\" text primary key, \"host\" text not null, \"pid\" integer not null, \"started_at\" integer not null, \"version\" text not null, \"schema_generation\" integer, \"role\" text not null, \"draining\" integer not null, \"stale_after_ms\" integer not null, \"heartbeat_at\" integer not null)"
     ],
@@ -75,18 +73,10 @@
       "create index \"messages_by_channel_settled\" on \"messages\" (\"channel\", \"settled_generation\", \"status\")",
       {
         "sql": "update \"messages\" set \"settled_generation\" = \"generation\" where (\"messages\".\"status\" in (?, ?, ?) or (\"messages\".\"status\" = ? and not exists (select \"deliveries\".\"id\" from \"deliveries\" where \"deliveries\".\"message_id\" = \"messages\".\"id\" and \"deliveries\".\"generation\" = \"messages\".\"generation\" and \"deliveries\".\"status\" in (?))))",
-        "parameters": [
-          "filtered",
-          "failed",
-          "cleared",
-          "transformed",
-          "pending"
-        ]
+        "parameters": ["filtered", "failed", "cleared", "transformed", "pending"]
       }
     ],
-    "0017-delivery-queued-at": [
-      "alter table \"deliveries\" add column \"queued_at\" text"
-    ]
+    "0017-delivery-queued-at": ["alter table \"deliveries\" add column \"queued_at\" text"]
   },
   "postgres": {
     "0001-messages-and-deliveries": [
@@ -136,9 +126,7 @@
       "create index \"meta_index_by_tag\" on \"meta_index\" (\"channel\", \"index_name\", \"tag\", \"message_id\")",
       "create index \"meta_index_by_message\" on \"meta_index\" (\"message_id\")"
     ],
-    "0011-delivery-failed-at": [
-      "alter table \"deliveries\" add column \"failed_at\" text"
-    ],
+    "0011-delivery-failed-at": ["alter table \"deliveries\" add column \"failed_at\" text"],
     "0012-nodes": [
       "create table \"nodes\" (\"node\" text primary key, \"host\" text not null, \"pid\" bigint not null, \"started_at\" bigint not null, \"version\" text not null, \"schema_generation\" integer, \"role\" text not null, \"draining\" integer not null, \"stale_after_ms\" bigint not null, \"heartbeat_at\" bigint not null)"
     ],
@@ -164,18 +152,10 @@
       "create index \"messages_by_channel_settled\" on \"messages\" (\"channel\", \"settled_generation\", \"status\")",
       {
         "sql": "update \"messages\" set \"settled_generation\" = \"generation\" where (\"messages\".\"status\" in ($1, $2, $3) or (\"messages\".\"status\" = $4 and not exists (select \"deliveries\".\"id\" from \"deliveries\" where \"deliveries\".\"message_id\" = \"messages\".\"id\" and \"deliveries\".\"generation\" = \"messages\".\"generation\" and \"deliveries\".\"status\" in ($5))))",
-        "parameters": [
-          "filtered",
-          "failed",
-          "cleared",
-          "transformed",
-          "pending"
-        ]
+        "parameters": ["filtered", "failed", "cleared", "transformed", "pending"]
       }
     ],
-    "0017-delivery-queued-at": [
-      "alter table \"deliveries\" add column \"queued_at\" text"
-    ]
+    "0017-delivery-queued-at": ["alter table \"deliveries\" add column \"queued_at\" text"]
   },
   "mysql": {
     "0001-messages-and-deliveries": [
@@ -225,9 +205,7 @@
       "create index `meta_index_by_tag` on `meta_index` (`channel`, `index_name`, `tag`, `message_id`)",
       "create index `meta_index_by_message` on `meta_index` (`message_id`)"
     ],
-    "0011-delivery-failed-at": [
-      "alter table `deliveries` add column `failed_at` varchar(32)"
-    ],
+    "0011-delivery-failed-at": ["alter table `deliveries` add column `failed_at` varchar(32)"],
     "0012-nodes": [
       "create table `nodes` (`node` varchar(255) primary key, `host` varchar(255) not null, `pid` bigint not null, `started_at` bigint not null, `version` varchar(32) not null, `schema_generation` integer, `role` varchar(32) not null, `draining` integer not null, `stale_after_ms` bigint not null, `heartbeat_at` bigint not null) engine = InnoDB default character set utf8mb4 collate utf8mb4_bin"
     ],
@@ -253,18 +231,10 @@
       "create index `messages_by_channel_settled` on `messages` (`channel`, `settled_generation`, `status`)",
       {
         "sql": "update `messages` set `settled_generation` = `generation` where (`messages`.`status` in (?, ?, ?) or (`messages`.`status` = ? and not exists (select `deliveries`.`id` from `deliveries` where `deliveries`.`message_id` = `messages`.`id` and `deliveries`.`generation` = `messages`.`generation` and `deliveries`.`status` in (?))))",
-        "parameters": [
-          "filtered",
-          "failed",
-          "cleared",
-          "transformed",
-          "pending"
-        ]
+        "parameters": ["filtered", "failed", "cleared", "transformed", "pending"]
       }
     ],
-    "0017-delivery-queued-at": [
-      "alter table `deliveries` add column `queued_at` varchar(32)"
-    ]
+    "0017-delivery-queued-at": ["alter table `deliveries` add column `queued_at` varchar(32)"]
   },
   "sqlserver": {
     "0001-messages-and-deliveries": [
@@ -314,9 +284,7 @@
       "create index \"meta_index_by_tag\" on \"meta_index\" (\"channel\", \"index_name\", \"tag\", \"message_id\")",
       "create index \"meta_index_by_message\" on \"meta_index\" (\"message_id\")"
     ],
-    "0011-delivery-failed-at": [
-      "alter table \"deliveries\" add \"failed_at\" nvarchar(32)"
-    ],
+    "0011-delivery-failed-at": ["alter table \"deliveries\" add \"failed_at\" nvarchar(32)"],
     "0012-nodes": [
       "create table \"nodes\" (\"node\" nvarchar(255) collate Latin1_General_100_BIN2 primary key, \"host\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"pid\" bigint not null, \"started_at\" bigint not null, \"version\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"schema_generation\" integer, \"role\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"draining\" integer not null, \"stale_after_ms\" bigint not null, \"heartbeat_at\" bigint not null)"
     ],
@@ -342,17 +310,9 @@
       "create index \"messages_by_channel_settled\" on \"messages\" (\"channel\", \"settled_generation\", \"status\")",
       {
         "sql": "update \"messages\" set \"settled_generation\" = \"generation\" where (\"messages\".\"status\" in (@1, @2, @3) or (\"messages\".\"status\" = @4 and not exists (select \"deliveries\".\"id\" from \"deliveries\" where \"deliveries\".\"message_id\" = \"messages\".\"id\" and \"deliveries\".\"generation\" = \"messages\".\"generation\" and \"deliveries\".\"status\" in (@5))))",
-        "parameters": [
-          "filtered",
-          "failed",
-          "cleared",
-          "transformed",
-          "pending"
-        ]
+        "parameters": ["filtered", "failed", "cleared", "transformed", "pending"]
       }
     ],
-    "0017-delivery-queued-at": [
-      "alter table \"deliveries\" add \"queued_at\" nvarchar(32)"
-    ]
+    "0017-delivery-queued-at": ["alter table \"deliveries\" add \"queued_at\" nvarchar(32)"]
   }
 }

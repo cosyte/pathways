@@ -57,7 +57,9 @@ async function runReleased(db: Kysely<unknown>, statement: Released): Promise<vo
   const parameters = typeof statement === "string" ? [] : statement.parameters;
   const parts = text.split(/\?|\$\d+|@\d+/);
   await sql`${sql.join(
-    parts.flatMap((part, i) => (i === 0 ? [sql.raw(part)] : [sql`${parameters[i - 1]}`, sql.raw(part)])),
+    parts.flatMap((part, i) =>
+      i === 0 ? [sql.raw(part)] : [sql`${parameters[i - 1]}`, sql.raw(part)],
+    ),
     sql.raw(""),
   )}`.execute(db);
 }
@@ -356,9 +358,7 @@ export async function snapshot(
       const left = new Set(name === "kysely_migration" ? ["timestamp"] : []);
       if (!engines) left.add("applied_by");
       data[name] = rows
-        .map((row) =>
-          JSON.stringify(Object.entries(row).filter(([column]) => !left.has(column))),
-        )
+        .map((row) => JSON.stringify(Object.entries(row).filter(([column]) => !left.has(column))))
         .sort();
     }
     return { shape: await SHAPE[kind](db), data };

@@ -411,6 +411,14 @@ for (const database of TEST_DATABASES) {
         await recovered(setup);
       }, 120_000);
 
+      it("after-schema-change: the restart brings the half-made schema up, and loses nothing", async () => {
+        const setup = await project(database);
+        // The second of the five columns 0015-channel-links adds, on an empty database.
+        await killAt(setup, ["start", "--once"], "after-schema-change@35");
+        await cleanly(run(setup, ["start", "--once"]));
+        await recovered(setup);
+      }, 120_000);
+
       it("mid-requeue: the resend is rolled back whole, and the next one is recorded once", async () => {
         const setup = await project(database);
         await cleanly(run(setup, ["start", "--once"]));
