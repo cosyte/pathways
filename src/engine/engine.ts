@@ -1025,11 +1025,11 @@ interface RunningChannel {
    */
   readonly receiving: Set<Promise<void>>;
   /**
-   * The wait of {@link Engine.run}'s loop for the {@link receiving} of one moment, `over` once they
-   * have settled. It runs beside the loop, so a store that is slow to take this channel's messages
+   * The wait of {@link Engine.run}'s loop for the {@link receiving} of one moment, `pending` until
+   * they have settled. It runs beside the loop, so a store that is slow to take this channel's messages
    * holds up no other channel. The channel's next pass drops it.
    */
-  settling: { over: boolean } | undefined;
+  settling: { pending: boolean } | undefined;
   /** The message with no facts that such a wait was for: once it is over, it runs without them. */
   factless: number | undefined;
   /**
@@ -1758,18 +1758,18 @@ export class Engine {
       channel.state === "stopped" ||
       channel.loadFailed !== undefined;
     if (held) return false;
-    return (channel.settling ?? this.settleBeside(channel)).over;
+    return !(channel.settling ?? this.settleBeside(channel)).pending;
   }
 
   /**
    * Waits, beside {@link run}'s loop, until the channel's messages being stored now are stored or
    * refused, then wakes the loop. `factless` is the message waiting for its facts, if one is.
    */
-  private settleBeside(channel: RunningChannel, factless?: number): { readonly over: boolean } {
-    const settling = { over: false };
+  private settleBeside(channel: RunningChannel, factless?: number): { readonly pending: boolean } {
+    const settling = { pending: true };
     channel.settling = settling;
     void Promise.all(channel.receiving).then(() => {
-      settling.over = true;
+      settling.pending = false;
       channel.factless = factless;
       this.wakeLoop();
     });
