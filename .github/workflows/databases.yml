@@ -65,10 +65,14 @@ jobs:
               --health-retries 30
           # mysql:8.4 (MySQL 8.4.13), pinned 2026-11-07. Pinging over TCP fails until the init
           # scripts are done, since the image's first, temporary server listens on no port.
+          # Its data is in memory: each test makes a database of its own, and on the runner's disk the
+          # flushes of all those tables were what this job waited for. No test stops the server, only
+          # engines, so nothing here rests on what the server flushed.
           - database: mysql
             image: mysql@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
             ports: "3306:3306"
             options: >-
+              --tmpfs /var/lib/mysql
               --health-cmd "mysqladmin ping --host 127.0.0.1 --silent"
               --health-interval 5s
               --health-timeout 5s
