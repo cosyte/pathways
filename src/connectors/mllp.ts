@@ -130,8 +130,11 @@ export const DEFAULT_MLLP_MAX_MESSAGE_SIZE = 4 * 1_024 * 1_024;
 /** The longest an MLLP source that dials out waits before it dials again: 5 minutes. */
 const MAX_REDIAL_WAIT_MS = 300_000;
 
-/** How long a peer the source dialled may take to close its side once ours has ended. */
-const DIALLED_CLOSE_GRACE_MS = 1_000;
+/**
+ * How long a peer the source dialled may take to close its side once ours has ended: long enough for
+ * a busy one to read its last ACK first, which it could lose if we cut the connection.
+ */
+const DIALLED_CLOSE_GRACE_MS = 5_000;
 
 /**
  * How long an MLLP source that dials out waits before dialling again after `failures` failures in a
@@ -497,19 +500,20 @@ export class MllpSource implements SourceConnector {
       });
     });
     // Our side has ended, with every ACK written out: a peer that never closes its own must not
-    // hold up the next dial, or a stop. On a socket that has closed by then this does nothing.
+    // hold up the next dial. On a socket that has closed by then this does nothing.
     socket.once("finish", () => {
       setTimeout(() => socket.destroy(), DIALLED_CLOSE_GRACE_MS).unref();
     });
     // A stop closes the connection once the message it is handling has been stored and answered
     // (`holdOpenFor`, above), and cuts it off at `drainTimeoutMs`. One that came as the stop
     // began is closed at once. It reads nothing more first, as the server does: bytes it cannot
-    // read would otherwise cut the connection before that answer.
+    // read would otherwise cut the connection before that answer. A peer that has not closed its
+    // side by `drainTimeoutMs` is not waited for either.
     const onAbort = (): void => {
+      const drainTimeoutMs = this.options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
       conn.stopReading();
-      void conn.close({
-        drainTimeoutMs: this.options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS,
-      });
+      void conn.close({ drainTimeoutMs });
+      setTimeout(() => socket.destroy(), drainTimeoutMs).unref();
     };
     /* v8 ignore next -- a stop that lands between the connection opening and this line */
     if (signal.aborted) onAbort();
@@ -577,14 +581,19 @@ export class MllpSource implements SourceConnector {
    * timeout), starts none of those still queued: none of them can be answered here, so the sender
    * sends them again. The one being stored goes on. With `replyTo` each can still be answered, and
    * a sender that hung up itself may not send again, so then every message is handled.
+   *
+   * Reports how many messages had no answer then, and when the sender hung up while the connection
+   * was closing and waiting for them.
    */
   private watch(conn: Connection, state: ConnectionState): void {
     if (this.options.replyTo !== undefined) return;
     conn.on("stateChange", ({ from, to }: { readonly from: string; readonly to: string }) => {
       // DISCONNECTED is the sender's own close, or ours with every message answered.
-      if (to !== "CLOSED" || from === "DISCONNECTED") return;
+      const cutOff = to === "CLOSED" && from !== "DISCONNECTED";
+      const hungUp = to === "DISCONNECTED" && from === "DRAINING";
+      if (!cutOff && !hungUp) return;
       if (state.closed || state.queued === 0) return;
-      state.closed = true;
+      if (cutOff) state.closed = true;
       this.report("warn", "mllp-closed-unanswered", { messages: state.queued });
     });
   }
@@ -783,8 +792,10 @@ export function rememberPeer(
 }
 
 /**
- * Whether a connection's error only says that a close we began ended with work unanswered, which
- * `mllp-closed-unanswered` reports. A connection that failed meanwhile has the failure's code.
+ * Whether a connection's error only says that a close we began ended with work unanswered, at its
+ * bound or because the sender closed first. `mllp-closed-unanswered` reports both, except with
+ * `replyTo`, where each message can still be answered. A connection that failed meanwhile has the
+ * failure's code, and is reported by that too.
  */
 function cutOffByUs(value: unknown): boolean {
   const { error } = value as { readonly error?: unknown };

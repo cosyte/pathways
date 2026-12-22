@@ -724,6 +724,28 @@ describe("MllpSource, cutting off a connection whose message is not answered yet
         name: "MllpConnectionError",
         code: "ECONNRESET",
       },
+      { level: "warn", event: "mllp-closed-unanswered", messages: 1 },
+    ]);
+  });
+
+  it("says so once when the sender closes first while the source is stopping, and stores both", async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { sink, received, calls } = recordingSink(() => held);
+    const { source, port, events } = await startSource(sink);
+    const socket = connect({ host: "127.0.0.1", port });
+    socket.on("error", () => undefined);
+    socket.write(Buffer.concat([framedByHand(MSG(1)), framedByHand(MSG(2))]));
+    await until(() => calls() === 1);
+    const stopping = source.stop();
+    socket.end();
+    await until(() => events.some((e) => e.event === "mllp-closed-unanswered"));
+    release();
+    await stopping;
+
+    expect(received.map((r) => r.body)).toEqual([MSG(1), MSG(2)]);
+    expect(events.filter((e) => e.level === "warn")).toEqual([
+      { level: "warn", event: "mllp-closed-unanswered", messages: 2 },
     ]);
   });
 

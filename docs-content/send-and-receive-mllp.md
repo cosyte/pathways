@@ -243,10 +243,11 @@ not read. Three things end that wait before the answer:
 - **The sender closing the connection**, or only its own side of it: the source then closes too, and
   no ACK can reach the sender. Every message it had sent whole is still handled.
 
-When one of the two timeouts closes a connection with messages unanswered, the engine logs one
-`mllp-closed-unanswered` line with how many. The message being stored at that moment may still be
-stored. Those behind it are not started, unless the source has a `replyTo`, where each can still be
-answered. The sender, with no ACK, sends them all again.
+When one of the two timeouts closes a connection with messages unanswered, or the sender closes it
+during that wait, the engine logs one `mllp-closed-unanswered` line with how many. After a timeout,
+the message being stored at that moment may still be stored, and those behind it are not started. The
+sender, with no ACK, sends them all again. A source with a `replyTo` logs no such line: every message
+is still handled, and its ACK goes to that address.
 
 ### When a copy is flagged
 
