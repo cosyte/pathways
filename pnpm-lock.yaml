@@ -27,7 +27,7 @@ importers:
         version: 0.1.14(@cosyte/hl7@0.2.0(fast-check@4.11.1))(fast-check@4.11.1)
       '@cosyte/x12':
         specifier: ^0.2.0
-        version: 0.2.0(fast-check@4.11.1)
+        version: 0.2.1(fast-check@4.11.1)
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.2.0
@@ -82,7 +82,7 @@ importers:
         version: 0.1.21
       '@cosyte/synth':
         specifier: ^0.1.10
-        version: 0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.0(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))(@cosyte/x12@0.2.0(fast-check@4.11.1))
+        version: 0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.0(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))(@cosyte/x12@0.2.1(fast-check@4.11.1))
       '@cosyte/test-utils':
         specifier: ^0.1.4
         version: 0.1.8(fast-check@4.11.1)
@@ -764,8 +764,8 @@ packages:
       typescript:
         optional: true
 
-  '@cosyte/x12@0.2.0':
-    resolution: {integrity: sha512-umpeM3W1W0TyNHih3bFGxYIYpEnGavmD/Zuijt9p4rWf7CiCZrxouRitl9ju3sGVNkimzUDqkE7bR6gMdbRAoQ==}
+  '@cosyte/x12@0.2.1':
+    resolution: {integrity: sha512-47T+SmHfIxUjNoMdwe1Z9XYzgEW2YHvrQ+/Bq4c46veEGywCC+A7GgNyVE4OUXcbF2Qi4tOl0W/ryZvKMars6Q==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       fast-check: ^4.0.0
@@ -4429,12 +4429,12 @@ snapshots:
 
   '@cosyte/script-utils@0.1.21': {}
 
-  '@cosyte/synth@0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.0(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))(@cosyte/x12@0.2.0(fast-check@4.11.1))':
+  '@cosyte/synth@0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.0(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))(@cosyte/x12@0.2.1(fast-check@4.11.1))':
     optionalDependencies:
       '@cosyte/ccda': 0.1.12(fast-check@4.11.1)
       '@cosyte/fhir': 0.2.0(fast-check@4.11.1)
       '@cosyte/hl7': 0.2.0(fast-check@4.11.1)
-      '@cosyte/x12': 0.2.0(fast-check@4.11.1)
+      '@cosyte/x12': 0.2.1(fast-check@4.11.1)
 
   '@cosyte/test-utils@0.1.8(fast-check@4.11.1)':
     dependencies:
@@ -4462,7 +4462,7 @@ snapshots:
       '@stryker-mutator/vitest-runner': 10.2.0(@stryker-mutator/core@10.2.0(@types/node@24.19.5))(vitest@5.1.0)
       typescript: 5.9.3
 
-  '@cosyte/x12@0.2.0(fast-check@4.11.1)':
+  '@cosyte/x12@0.2.1(fast-check@4.11.1)':
     optionalDependencies:
       fast-check: 4.11.1
 
