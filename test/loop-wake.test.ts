@@ -246,9 +246,8 @@ describe("a message stored while the loop waits", () => {
   it("leaves the store alone once every message is through", async () => {
     const h = await harness({ adt: CHANNEL, lab: CHANNEL });
     await asleep(h);
-    await Promise.all(
-      names(50).flatMap((name) => [h.from["adt"]?.send(name), h.from["lab"]?.send(name)]),
-    );
+    const senders = Object.values(h.from);
+    await Promise.all(names(50).flatMap((name) => senders.map((sender) => sender.send(name))));
     await eventually(
       () =>
         h.to["adt"]?.sent.length === 50 &&
