@@ -23,8 +23,8 @@ importers:
         specifier: ^0.2.0
         version: 0.2.1(fast-check@4.11.1)
       '@cosyte/mllp':
-        specifier: ^0.1.12
-        version: 0.1.14(@cosyte/hl7@0.2.1(fast-check@4.11.1))(fast-check@4.11.1)
+        specifier: ^0.2.0
+        version: 0.2.0(@cosyte/hl7@0.2.1(fast-check@4.11.1))(fast-check@4.11.1)
       '@cosyte/x12':
         specifier: ^0.2.0
         version: 0.2.1(fast-check@4.11.1)
@@ -666,11 +666,11 @@ packages:
       fast-check:
         optional: true
 
-  '@cosyte/mllp@0.1.14':
-    resolution: {integrity: sha512-pc9W9zlG8IO02LJ+9qMKGKaCLlIxBBDOR4U/zT5sy6gvJdQBTuS/BCOEqHnuSwVl8jljhFK+1ApBs+gnJ9IQ/A==}
+  '@cosyte/mllp@0.2.0':
+    resolution: {integrity: sha512-V5y/vvAH8X3C5NVC/AUrodo1rw2ou1rRAuTJ7+aYjcbLf9zFJDGZFEBJrzHLdDbN/xPeiC1qKh07gvI9b99hBA==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
-      '@cosyte/hl7': '>=0.0.0'
+      '@cosyte/hl7': ^0.1.5 || ^0.2.0
       fast-check: ^4.0.0
     peerDependenciesMeta:
       '@cosyte/hl7':
@@ -4388,7 +4388,7 @@ snapshots:
     optionalDependencies:
       fast-check: 4.11.1
 
-  '@cosyte/mllp@0.1.14(@cosyte/hl7@0.2.1(fast-check@4.11.1))(fast-check@4.11.1)':
+  '@cosyte/mllp@0.2.0(@cosyte/hl7@0.2.1(fast-check@4.11.1))(fast-check@4.11.1)':
     optionalDependencies:
       '@cosyte/hl7': 0.2.1(fast-check@4.11.1)
       fast-check: 4.11.1

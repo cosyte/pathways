@@ -99,6 +99,8 @@ See [Route messages between channels](./route-between-channels.md).
 | `mllp-store-failed`                                                | an MLLP message could not be stored; `onStoreFailure` says what was answered                                                                                                                  |
 | `mllp-pass-rejected`                                               | on a channel that stores nothing, an MLLP message was refused for good (`code`), and answered `AE`                                                                                            |
 | `mllp-unreadable`                                                  | an MLLP message was stored as failed, with its `problem`                                                                                                                                      |
+| `mllp-frame-refused`                                               | an MLLP frame held a start or end byte and was refused whole (`code`, `byteOffset`): nothing stored, no ACK, and the connection closed                                                        |
+| `mllp-closed-unanswered`                                           | an MLLP connection closed with messages unanswered, at `drain.timeout` or `receiveTimeout`, or by the sender as the source was closing it; with how many (`messages`); not with `replyTo`     |
 | `mllp-tls-refused`                                                 | a TLS handshake on an MLLP source failed, such as a client without a certificate                                                                                                              |
 | `mllp-connection-refused`                                          | an MLLP source closed a connection at accept because it held `maxConnections` already; with the cap and its `code`, never who connected                                                       |
 | `mllp-connection-aged`                                             | an MLLP source closed a connection older than `maxConnectionAgeMs` after its message's ACK, so the sender connects again                                                                      |
@@ -172,30 +174,33 @@ See [Route messages between channels](./route-between-channels.md).
 A retried delivery stores and logs a code. These come from Pathways' own connectors; a network error
 keeps the operating system's code, such as `ECONNREFUSED` or `ENOTFOUND`.
 
-| Code                      | Connector | Meaning                                                                               |
-| ------------------------- | --------- | ------------------------------------------------------------------------------------- |
-| `CONNECT_TIMEOUT`         | MLLP      | no connection within `ackTimeout`                                                     |
-| `ACK_TIMEOUT`             | MLLP      | no ACK within `ackTimeout`                                                            |
-| `ACK_AR`, `ACK_CR`        | MLLP      | the receiver answered with a reject code                                              |
-| `ACK_UNREADABLE`          | MLLP      | the answer was not an ACK Pathways could read                                         |
-| `ACK_CONTROL_ID_MISMATCH` | MLLP      | the ACK answered another message's MSH-10                                             |
-| `MLLP_CONNECTION`         | MLLP      | the connection ended with no other code                                               |
-| `CONNECT_TIMEOUT`         | tcp       | no connection within `timeout`                                                        |
-| `REPLY_TIMEOUT`           | tcp       | no whole reply within `timeout`                                                       |
-| `WRITE_TIMEOUT`           | tcp       | the output was not taken in within `timeout`, with no `expectReply`                   |
-| `REPLY_OVERSIZE`          | tcp       | the reply was longer than `maxMessageSize`                                            |
-| `REPLY_BAD_LENGTH`        | tcp       | the reply's inclusive length prefix was smaller than the prefix                       |
-| `CONNECTION_CLOSED`       | tcp       | the receiver closed before a whole reply                                              |
-| `REPLY_RETRY`             | tcp       | the reply check said `retry`                                                          |
-| `REPLY_CHECK_FAILED`      | tcp       | the reply check threw, ran out of time or said something else                         |
-| `ABORTED`                 | tcp       | the channel was halted while the delivery ran                                         |
-| `TCP_CONNECTION`          | tcp       | the connection failed with no other code                                              |
-| `HTTP_<status>`           | HTTP      | a 408, 425, 429 or 5xx answer, or a held 3xx                                          |
-| `ETIMEDOUT`               | HTTP      | no answer within `timeout`                                                            |
-| `ACK_AE`, `ACK_CE`        | HTTP      | with `ack: xml`, the acknowledgement answered with an error code                      |
-| `ACK_UNREADABLE`          | HTTP      | with `ack: xml`, the answer was not exactly one acknowledgement in the one shape read |
-| `ACK_CONTROL_ID_MISMATCH` | HTTP      | with `ack: xml`, the acknowledgement answered another `MSH.10`                        |
-| `DELIVERY_TIMEOUT`        | any       | the attempt ran past its deadline, cut off                                            |
+| Code                       | Connector | Meaning                                                                               |
+| -------------------------- | --------- | ------------------------------------------------------------------------------------- |
+| `CONNECT_TIMEOUT`          | MLLP      | no connection within `ackTimeout`                                                     |
+| `ACK_TIMEOUT`              | MLLP      | no ACK within `ackTimeout`                                                            |
+| `ACK_AR`, `ACK_CR`         | MLLP      | the receiver answered with a reject code                                              |
+| `ACK_UNREADABLE`           | MLLP      | the answer was not an ACK Pathways could read                                         |
+| `ACK_CONTROL_ID_MISMATCH`  | MLLP      | the ACK answered another message's MSH-10                                             |
+| `MLLP_PAYLOAD_CONTAINS_VT` | MLLP      | the ACK held a VT inside its frame                                                    |
+| `MLLP_FS_WITHOUT_CR`       | MLLP      | the ACK held an FS with no CR after it                                                |
+| `MLLP_LF_AFTER_FS`         | MLLP      | the ACK held an FS with a LF after it                                                 |
+| `MLLP_CONNECTION`          | MLLP      | the connection ended with no other code                                               |
+| `CONNECT_TIMEOUT`          | tcp       | no connection within `timeout`                                                        |
+| `REPLY_TIMEOUT`            | tcp       | no whole reply within `timeout`                                                       |
+| `WRITE_TIMEOUT`            | tcp       | the output was not taken in within `timeout`, with no `expectReply`                   |
+| `REPLY_OVERSIZE`           | tcp       | the reply was longer than `maxMessageSize`                                            |
+| `REPLY_BAD_LENGTH`         | tcp       | the reply's inclusive length prefix was smaller than the prefix                       |
+| `CONNECTION_CLOSED`        | tcp       | the receiver closed before a whole reply                                              |
+| `REPLY_RETRY`              | tcp       | the reply check said `retry`                                                          |
+| `REPLY_CHECK_FAILED`       | tcp       | the reply check threw, ran out of time or said something else                         |
+| `ABORTED`                  | tcp       | the channel was halted while the delivery ran                                         |
+| `TCP_CONNECTION`           | tcp       | the connection failed with no other code                                              |
+| `HTTP_<status>`            | HTTP      | a 408, 425, 429 or 5xx answer, or a held 3xx                                          |
+| `ETIMEDOUT`                | HTTP      | no answer within `timeout`                                                            |
+| `ACK_AE`, `ACK_CE`         | HTTP      | with `ack: xml`, the acknowledgement answered with an error code                      |
+| `ACK_UNREADABLE`           | HTTP      | with `ack: xml`, the answer was not exactly one acknowledgement in the one shape read |
+| `ACK_CONTROL_ID_MISMATCH`  | HTTP      | with `ack: xml`, the acknowledgement answered another `MSH.10`                        |
+| `DELIVERY_TIMEOUT`         | any       | the attempt ran past its deadline, cut off                                            |
 
 A `delivery-retry` line's `retryInMs` is the backoff, or the wait a 429's or a 503's `Retry-After`
 asked for when that is longer, up to the destination's `retry.max`, 5 minutes by default. A
@@ -216,12 +221,22 @@ a tcp destination's framing cannot carry.
 
 ## MLLP problem codes
 
-When an MLLP source stores a message as failed, the reason is one of `@cosyte/hl7`'s parse codes (such
-as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or `MLLP_TRAILING_BYTES`. An ACK builder
-receives it as `problem`. `MULTIPLE_MESSAGES` means the frame held a second message header (`MSH`,
-`FHS` or `BHS`, in any case, behind or inside the id any bytes that are not printable ASCII, or a
-whole header such as `MSH|^~\&|` anywhere on a line): a frame is one message. On an `hl7v2` channel the engine stores a body from any other source that holds
-one as failed with `inbound: MULTIPLE_MESSAGES` too, and an HTTP source answers it 422.
+When an MLLP source stores a message as failed, the reason is one of `@cosyte/hl7`'s parse codes
+(such as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID` or `MULTIPLE_MESSAGES`. An ACK builder receives it
+as `problem`. `MULTIPLE_MESSAGES` means the frame held a second message header (`MSH`, `FHS` or
+`BHS`, in any case, behind or inside the id any bytes that are not printable ASCII, or a whole
+header such as `MSH|^~\&|` anywhere on a line): a frame is one message. On an `hl7v2` channel the
+engine stores a body from any other source that holds one as failed with
+`inbound: MULTIPLE_MESSAGES` too, and an HTTP source answers it 422.
+
+`MLLP_PAYLOAD_CONTAINS_VT`, `MLLP_PAYLOAD_CONTAINS_FS`, `MLLP_FS_WITHOUT_CR` and `MLLP_LF_AFTER_FS`
+are the codes of an `mllp-frame-refused` line, for a frame nothing of which was stored: see
+[A frame with a stray VT or FS](./send-and-receive-mllp.md#a-frame-with-a-stray-vt-or-fs). An
+`mllp-source-error` line with `MLLP_MISSING_LEADING_VT` means bytes came outside any frame, and one
+with `MLLP_FRAME_TOO_LARGE` a frame over `maxMessageSize`. Pathways 0.0.9 and earlier could store
+part of a frame with a stray VT under the code `MLLP_TRAILING_BYTES`, so a message stored then can
+still show it.
+
 `MULTIPLE_PATIENTS` is the transform worker's code for a message holding a second PID where the
 structure HL7 publishes for its type allows one; see [Work with formats](./work-with-formats.md).
 

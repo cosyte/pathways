@@ -7,6 +7,7 @@ import type { Env } from "../../src/connectors/endpoint.js";
 import { dialectFor } from "../../src/storage/dialects.js";
 import { ENGINE_LEASE, Store, type StoreOptions } from "../../src/storage/store.js";
 import { configuredName } from "../../src/env.js";
+import { testPart } from "./parts.js";
 
 /**
  * One database the storage, engine and operator suites run on. SQLite always runs; each server runs
@@ -58,9 +59,15 @@ export function requiredServers(env: NodeJS.ProcessEnv = process.env): readonly 
 /**
  * Whether `database` can run here: SQLite always, a server when its URL is set. A server the run
  * must reach ({@link requiredServers}) and whose URL is not set fails the file instead of skipping,
- * so a renamed variable can never pass by running nothing.
+ * so a renamed variable can never pass by running nothing. A file that asks for a server in the part
+ * of the suite that runs without one fails too: it is listed in `test/server-free.json` by mistake.
  */
 export function available(database: TestDatabase, env: NodeJS.ProcessEnv = process.env): boolean {
+  if (database.urlEnv !== undefined && testPart(env) === "server-free") {
+    throw new Error(
+      `this file runs on ${database.label}: take it out of test/server-free.json, so it runs in every server's job`,
+    );
+  }
   if (database.urlEnv === undefined || (env[database.urlEnv] ?? "") !== "") return true;
   if (requiredServers(env).includes(database.label)) {
     throw new Error(`${database.label} must run here, and ${database.urlEnv} is not set`);

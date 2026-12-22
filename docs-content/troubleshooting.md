@@ -135,6 +135,13 @@ a queue. To have a destination give up on a delivery after a number of attempts 
 on with it failed and kept for a resend, set its `retry.limit` or `retry.maxAge`: see
 [Set retries per destination](./delivery-and-errors.md#set-retries-per-destination).
 
+## An MLLP sender keeps sending the same message
+
+The engine logs `mllp-frame-refused` each time, and nothing is stored: the message holds a VT or an FS,
+the bytes that start and end an MLLP frame, or the sender ends its frames with bytes other than FS
+and CR. Correct it at the sender, or skip the message there. See
+[A frame with a stray VT or FS](./send-and-receive-mllp.md#a-frame-with-a-stray-vt-or-fs).
+
 ## A source is down and health answers 503
 
 The source could not listen, most often because another process holds its port (`EADDRINUSE`). The
