@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { mkdir } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, resolve, toNamespacedPath } from "node:path";
 
 import SqliteDatabase from "better-sqlite3";
 import {
@@ -204,7 +204,8 @@ async function makeDurableFolder(folder: string): Promise<void> {
       const { code } = error as NodeJS.ErrnoException;
       if (code !== "EACCES" && code !== "EINVAL") throw error;
     }
-  } while (named.length > above.length);
+    // On Windows `mkdir` returns a path with the `\\?\` prefix, so both are compared with it.
+  } while (toNamespacedPath(named).length > above.length);
 }
 
 /**
@@ -224,7 +225,8 @@ function flushEveryCommit(sqlite: SqliteDatabase.Database): void {
 }
 
 async function sqliteDialect(file: string): Promise<Dialect> {
-  if (file !== ":memory:") await makeDurableFolder(dirname(file));
+  // For `:memory:` this is the current folder, which is there, so nothing is made.
+  await makeDurableFolder(dirname(file));
   const sqlite = new SqliteDatabase(file);
   // First, so the switch to WAL is flushed too.
   flushEveryCommit(sqlite);
