@@ -409,6 +409,7 @@ describe("an MLLP source that dials out, as it stops", () => {
     });
     await until(() => ups.length === 2);
     expect(stored).toEqual([MSG(1)]);
+    expect(ups).toHaveLength(2);
     const outcome = await Promise.race([
       source.stop().then(() => "stopped"),
       sleep(4_000, "still waiting"),
