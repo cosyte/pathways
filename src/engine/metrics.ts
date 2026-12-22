@@ -550,7 +550,8 @@ export class EngineMetrics {
   }
 
   /**
-   * Counts a frame an MLLP source of `channel` refused whole, nothing of it stored, as `rejected`.
+   * Counts a frame an MLLP source of `channel` refused whole for a start or end byte inside it,
+   * nothing of it stored, as `rejected`. A frame over `maxMessageSize` is not counted.
    *
    * @example
    * ```ts

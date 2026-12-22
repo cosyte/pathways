@@ -1,6 +1,7 @@
 import { connect } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { MllpConnectionError, type MllpServer } from "@cosyte/mllp";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -512,12 +513,14 @@ describe("MllpSource, with a message stored and bytes behind it that end the con
     ["bytes outside a frame", Buffer.from("stray bytes")],
   ])("answers the message before it closes on %s in the same write", async (_, behind) => {
     const { sink, received } = recordingSink();
-    const { port } = await startSource(sink);
+    const { port, events } = await startSource(sink);
     const result = await exchange(port, [Buffer.concat([good(1), behind])], { replies: 2 });
 
     expect(result.replies.map(msaOf)).toEqual([["AA", "MSG00001"]]);
     expect(result.closed).toBe(true);
     expect(received.map((r) => r.body)).toEqual([MSG(1)]);
+    // Every message was answered, so there is nothing more to say.
+    expect(events.map((e) => e.event)).not.toContain("mllp-closed-unanswered");
   });
 
   it("answers every message that came before it, in order, however slow the store", async () => {
@@ -696,6 +699,41 @@ describe("MllpSource, cutting off a connection whose message is not answered yet
     expect(await sending).toEqual({ replies: [], closed: true });
     expect(events.filter((e) => e.level === "warn")).toEqual([
       { level: "warn", event: "mllp-closed-unanswered", messages: 2 },
+    ]);
+  });
+
+  it("logs the code of a connection the sender reset while the source was stopping", async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { sink, calls } = recordingSink(() => held);
+    const { source, port, events } = await startSource(sink);
+    const socket = connect({ host: "127.0.0.1", port });
+    socket.on("error", () => undefined);
+    socket.write(framedByHand(MSG(1)));
+    await until(() => calls() === 1);
+    const stopping = source.stop();
+    socket.resetAndDestroy();
+    await until(() => events.some((e) => e.event === "mllp-source-error"));
+    release();
+    await stopping;
+
+    expect(events.filter((e) => e.level === "warn")).toEqual([
+      { level: "warn", event: "mllp-source-error", name: "MllpConnectionError", code: "ECONNRESET" },
+    ]);
+  });
+
+  it("logs any other connection error, with a code or without", async () => {
+    const { source, events } = await startSource(recordingSink().sink);
+    const { server } = source as unknown as { server: MllpServer };
+    const error = new MllpConnectionError("synthetic", {
+      cause: new Error("synthetic"),
+      phase: "receive",
+    });
+    server.emit("error", { connectionId: "1", error });
+    server.emit("error", { connectionId: "1", error: new Error("synthetic") });
+    expect(events.filter((e) => e.level === "warn").map((e) => [e.event, e["name"]])).toEqual([
+      ["mllp-source-error", "MllpConnectionError"],
+      ["mllp-source-error", "Error"],
     ]);
   });
 

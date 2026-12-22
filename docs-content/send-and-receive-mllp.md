@@ -69,7 +69,8 @@ destinations:
   message: one left idle, and one that sent part of a message and stopped. The clock starts again at
   each message. A part-sent message is never stored, so the sender sends it again on a new connection.
   Set it longer than the sender's own quiet periods, since many senders keep one connection open all
-  day, and longer than storing a message takes.
+  day, and longer than storing a message takes: it also closes a connection whose message is still
+  being stored, and that message then gets no ACK.
 - **`maxConnectionAge`** (no limit by default) closes a connection once it is older than this, after
   the message it brings has been stored and answered. The sender connects again, and through a load
   balancer that can be another node, so long-lived connections spread out again after a node is added
@@ -155,7 +156,8 @@ destinations:
 Each message is stored before its ACK is sent, as always. When the reply address refuses, or does
 not answer in time, the message stays stored and the engine logs `mllp-reply-failed` with the
 message id and a code such as `ECONNREFUSED`, `CONNECT_TIMEOUT` or `SEND_TIMEOUT`, never content.
-The sender, with no ACK, sends the message again, and the copy is flagged as a possible duplicate.
+The sender, with no ACK, sends the message again, and the copy is stored too:
+[When a copy is flagged](#when-a-copy-is-flagged) says when it is marked as a possible duplicate.
 Messages on one connection are still answered one at a time, in order, so a slow reply address
 holds the next ACK behind it.
 
@@ -233,14 +235,33 @@ storing them](./pass-messages-through-without-storing.md).
 Bytes that cannot be read end the connection: a frame with a stray VT or FS, one over
 `maxMessageSize`, or bytes outside any frame. Each message that came whole before them on that
 connection is stored and answered first, and the connection then closes; what comes behind them is
-not read. The wait is bounded by [`drain.timeout`](./stop-and-upgrade-a-node.md) (30 seconds by
-default), the same bound a stop gives a connection to finish what it is handling. A message not yet
-stored when it is up gets no ACK: it may still be stored, the sender sends it again, and the copy is
-flagged as a possible duplicate.
+not read. Three things end that wait before the answer:
+
+- **[`drain.timeout`](./stop-and-upgrade-a-node.md)** (30 seconds by default), the same bound a stop
+  gives a connection to finish what it is handling.
+- **`receiveTimeout`**, when the source sets one and it is up first.
+- **The sender closing the connection**, or only its own side of it: the source then closes too, and
+  no ACK can reach the sender. Every message it had sent whole is still handled.
+
+When one of the two timeouts closes a connection with messages unanswered, the engine logs one
+`mllp-closed-unanswered` line with how many. The message being stored at that moment may still be
+stored. Those behind it are not started, unless the source has a `replyTo`, where each can still be
+answered. The sender, with no ACK, sends them all again.
+
+### When a copy is flagged
 
 A message whose sender (MSH-3 and MSH-4) and MSH-10 repeat an earlier one is stored and processed as
 usual, and flagged as a possible duplicate of it: never dropped. The engine logs
-`possible-duplicate`, and `pathways messages` shows the earlier message's id.
+`possible-duplicate`, and `pathways messages` shows the earlier message's id. A copy is not flagged:
+
+- when the first one was not stored yet as the copy was, such as two stored at the same moment on
+  PostgreSQL;
+- on a channel that stores nothing, which has no earlier message to compare with;
+- when the message has no usable MSH header or no MSH-10, or its frame holds more than one message.
+
+A receiver that must not act twice on one message should check its control ID (MSH-10) itself.
+
+### What an ACK holds
 
 The ACK swaps sender and receiver, echoes MSH-10 in MSA-2, and on a negative ACK adds one ERR segment
 with an HL7 table 0357 code: 207 when storing failed or a channel that stores nothing could not pass
@@ -258,9 +279,9 @@ and the connection closes.
 
 **What the sender sees** is a connection that closed with no answer, so most senders connect again
 and send the same frame again. A frame damaged on its way arrives whole the next time. One whose
-message holds the byte is refused every time, and a sender that sends in order keeps every message
-behind it waiting until someone corrects or skips that one. Pathways cannot answer such a frame, so
-it cannot tell the sender to move on.
+message holds the byte, or whose sender ends every frame with the wrong bytes, is refused every time,
+and a sender that sends in order keeps every message behind it waiting until someone corrects or
+skips that one. Pathways cannot answer such a frame, so it cannot tell the sender to move on.
 
 **What you see** is one `mllp-frame-refused` line in the log for each try, with the channel, the
 `code` and `byteOffset`, where the stray byte stood in the bytes of that connection; never the bytes
@@ -268,8 +289,13 @@ themselves or who sent them. Each also adds one to `pathways_messages_refused_to
 outcome `rejected`, so an alert on a rise in it catches a sender that keeps trying:
 
 ```text
-increase(pathways_messages_refused_total{channel="adt-in", outcome="rejected"}[15m]) > 3
+increase(pathways_messages_refused_total{channel="adt-in", outcome="rejected"}[30m]) > 2
 ```
+
+That fires for a sender that tries again every 5 minutes, and not for one damaged frame. For a sender
+that waits longer between tries, widen the window to hold at least four of them. A frame over
+`maxMessageSize` and bytes outside a frame are not counted there: they show only as
+`mllp-source-error` lines.
 
 `pathways status`, `pathways messages` and the health report do not show it, since nothing was
 stored. A source that dials out is the one exception: health shows it `down` until it has dialled
@@ -278,15 +304,17 @@ again.
 | Code                       | What stood inside the frame                                                            |
 | -------------------------- | -------------------------------------------------------------------------------------- |
 | `MLLP_PAYLOAD_CONTAINS_VT` | a VT                                                                                   |
-| `MLLP_PAYLOAD_CONTAINS_FS` | an FS with neither a CR, a LF nor the next frame's VT after it                         |
+| `MLLP_PAYLOAD_CONTAINS_FS` | an FS with neither a CR, a LF nor the next frame's VT after it, or a wrong frame end   |
 | `MLLP_FS_WITHOUT_CR`       | an FS with no CR after it, on a connection the source [dialled](#dial-out-to-a-sender) |
 | `MLLP_LF_AFTER_FS`         | an FS with a LF after it, on a connection the source [dialled](#dial-out-to-a-sender)  |
 
 **To fix it**, find the message at the sender: it is the one at the head of its queue, with no
 acknowledgment. If the byte is in a field, have the sender leave it out or write it as the HL7
 escape `\X0B\` (VT) or `\X1C\` (FS), then send the message again. If two messages were joined, have
-it send each in its own frame. If the message is not needed, skip it at the sender, and the ones
-behind it follow.
+it send each in its own frame. If every frame from that sender is refused with
+`MLLP_PAYLOAD_CONTAINS_FS`, look at how it ends a frame: the end is one FS and then one CR (`1C 0D`),
+and a second FS, a space or a NUL after the FS is refused. Correct the end-of-frame setting at the
+sender. If the message is not needed, skip it at the sender, and the ones behind it follow.
 
 ## Send messages
 
