@@ -224,8 +224,13 @@ function localStat(stats: {
  * power cut, not only after the process stops. On Windows it is a claimed file, opened to write:
  * Node's `fsync` there is `FlushFileBuffers`, which needs a handle with write access and writes the
  * file's metadata, its name among them, as well as its data.
+ *
+ * @example
+ * ```ts
+ * await flush("/srv/project/data/inbox", "r");
+ * ```
  */
-async function flush(path: string, flags: "r" | "r+"): Promise<void> {
+export async function flush(path: string, flags: "r" | "r+"): Promise<void> {
   const handle = await open(path, flags);
   try {
     await handle.sync();

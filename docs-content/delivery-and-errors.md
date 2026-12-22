@@ -13,11 +13,39 @@ destination or one bad message does not stop the others. Each rule below is the 
 ## At least once
 
 Every message is stored, durably, before its source acknowledges it, and every output is recorded as
-delivered only after its destination accepted it. So a crash at any point loses nothing.
+delivered only after its destination accepted it. So a crash of Pathways at any point loses nothing;
+[what survives a crash](#what-survives-a-crash) says what the host's own crash adds.
 
 The price is that a crash between a destination accepting an output and Pathways recording it means
 the output is sent again on restart. A receiver can, rarely, see a duplicate. Pathways sends at least
 once, not exactly once, and it flags the resend.
+
+## What survives a crash
+
+What "stored" is worth depends on what stops:
+
+- **The process crashes or is killed.** Every acknowledged message, recorded outcome and marker is
+  safe, on every database. The operating system still holds what Pathways wrote.
+- **The host crashes, is reset or loses power.** On SQLite, the default, Pathways flushes each commit
+  to the disk before it acknowledges the message (`synchronous = FULL`, and `fullfsync` on macOS), so
+  every acknowledged message, recorded outcome and marker is safe there too, on one condition: the
+  disk keeps what it was told to flush. On a database server, that server's own settings decide when
+  a commit reaches its disk.
+- **The disk does not honor a flush.** A drive, a RAID controller, a virtual disk or a network file
+  system that reports a flush done while the data is still in a cache without power protection can
+  lose the last commits with the power, or damage the database. No setting in Pathways can prevent
+  that. Use storage that honors a flush, and keep the SQLite file on a local file system.
+
+Earlier releases did not flush each commit on SQLite (the changelog names the first that does). On
+those, a host crash or a power cut could lose messages acknowledged since SQLite's last checkpoint.
+It could also undo outcomes recorded since, so an output already sent went out again without its
+flag. A crash of the process alone lost nothing.
+
+This is about the store. The [file destination](./file-and-object-claims.md#how-a-destination-writes)
+does not flush the files it writes to a local folder, so a power cut soon after can lose an output
+that is already recorded as delivered. Its message is still stored, unless
+[content is dropped after delivery](./set-message-retention.md#drop-content-after-delivery), and
+`pathways replay --resend` sends it again.
 
 ## A resend after a crash is flagged
 
@@ -55,16 +83,14 @@ What the flag does not cover:
   [running more than one engine](./running-more-than-one-engine.md#fencing-what-the-epoch-does). An engine
   paused around a send can still mean that delivery is sent once more; that page says when the
   extra copy is flagged and when it is not.
-- **The marker is as durable as the database.** On SQLite it survives a process kill. Whether it
-  survives a power loss depends on the database's sync setting (SQLite's `synchronous`), the same as
-  for stored messages.
+- **The marker is as durable as the database.** It is committed the way a stored message is, so it
+  survives what a stored message survives: see [what survives a crash](#what-survives-a-crash).
 - **Migration `0005-send-markers` has no rollback step.** It only adds three columns that may be
   null, and nothing in Pathways removes them.
 
-The marker costs one more write per attempt. On a GitHub runner, two runs of the same comparison
-put it between about 1% and 5% for `pathways start --once` with a single 1 MiB message on SQLite,
-and about 1.5% to 2% on 100 small HL7 v2 messages, under the comparison's 3% regression threshold
-both times. A channel that would rather save it sets
+The marker costs one more commit per attempt, which on SQLite waits for one more flush of the disk:
+one of the five commits a message with one destination takes
+([Performance](./performance.md#the-benchmark)). A channel that would rather save it sets
 `resendFlag: false` (in `defaults:` or its `channel.yaml`); then no marker is written, and a resend
 after a crash goes out unflagged, as it did before.
 

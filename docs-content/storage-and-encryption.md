@@ -8,10 +8,10 @@ description: "How Pathways keeps messages in one database on SQLite or a server,
 # How storage and encryption work
 
 Pathways keeps every message, every delivery and the audit log in one database, so that a message it
-acknowledged survives a crash and an operator can trace it later. Those messages carry patients'
-identities and records, so everything that holds their content is encrypted before it reaches the
-database. This page says how the store is built, how its encryption works, and what a database still
-holds after Pathways deletes something.
+acknowledged [survives a crash](./delivery-and-errors.md#what-survives-a-crash) and an operator can
+trace it later. Those messages carry patients' identities and records, so everything that holds
+their content is encrypted before it reaches the database. This page says how the store is built,
+how its encryption works, and what a database still holds after Pathways deletes something.
 
 ## One store on every database
 
@@ -23,7 +23,10 @@ five. So a channel behaves the same whichever database a project names.
 Four rules hold the store together:
 
 - **A message is stored before its source acknowledges it,** and a delivery is recorded as delivered
-  only after its destination accepted it. A crash at any point loses nothing.
+  only after its destination accepted it. A crash of Pathways at any point loses nothing. On SQLite
+  each commit is also flushed to the disk before the message is acknowledged, so a crash of the host
+  loses nothing either where the disk honors a flush
+  ([what survives a crash](./delivery-and-errors.md#what-survives-a-crash)).
 - **Nothing claims rows.** One engine process owns a database at a time, under the engine lease, and
   reads the head of each queue in order; each of its writes carries the lease's epoch
   ([running more than one engine](./running-more-than-one-engine.md)). The operator commands write
