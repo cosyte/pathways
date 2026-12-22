@@ -211,14 +211,14 @@ first message with no line break, or behind a printable byte (`-MSH|^~\&|`). The
 as one message with two MSH segments, with an unknown segment where the second header stood, or with
 the second header inside the first message's last field, the second message's segments counted as
 the first's every way. A field that quotes a header escapes it (`\F\` for the field separator), as
-any field text must. A VT or an FS inside a frame never reaches the channel: the frame reader ends
-the frame at an FS and starts a new one at a VT. Send each message in its own frame.
+any field text must. A frame with a VT or an FS inside it never reaches the channel: it is
+[refused whole](#a-frame-with-a-stray-vt-or-fs). Send each message in its own frame.
 
 | The message                                                         | Stored         | Answer                                 |
 | ------------------------------------------------------------------- | -------------- | -------------------------------------- |
 | has a usable MSH segment with an MSH-10 control ID                  | yes            | `AA`                                   |
 | has no usable MSH, no MSH-10, or more than one message in the frame | yes, as failed | `AR`                                   |
-| was damaged in transit (the framing dropped bytes of it)            | yes, as failed | `AE`, so the sender sends it again     |
+| holds a VT or an FS inside its frame                                | no             | none: the connection closes            |
 | could not be stored (the database is unreachable or full)           | no             | by default none: the connection closes |
 
 When a message cannot be stored, `onStoreFailure` decides: `close` (the default) sends no ACK and
@@ -230,6 +230,14 @@ accepted the message, closes without an ACK when one failed in a way that may pa
 when the transform failed or a destination rejected it for good. See [Pass messages through without
 storing them](./pass-messages-through-without-storing.md).
 
+Bytes that cannot be read end the connection: a frame with a stray VT or FS, one over
+`maxMessageSize`, or bytes outside any frame. Each message that came whole before them on that
+connection is stored and answered first, and the connection then closes; what comes behind them is
+not read. The wait is bounded by [`drain.timeout`](./stop-and-upgrade-a-node.md) (30 seconds by
+default), the same bound a stop gives a connection to finish what it is handling. A message not yet
+stored when it is up gets no ACK: it may still be stored, the sender sends it again, and the copy is
+flagged as a possible duplicate.
+
 A message whose sender (MSH-3 and MSH-4) and MSH-10 repeat an earlier one is stored and processed as
 usual, and flagged as a possible duplicate of it: never dropped. The engine logs
 `possible-duplicate`, and `pathways messages` shows the earlier message's id.
@@ -239,6 +247,46 @@ with an HL7 table 0357 code: 207 when storing failed or a channel that stores no
 the message on, 101 for a missing MSH-10, 100 otherwise. It never
 carries message content. To answer differently, write your own
 [ACK builder](./write-custom-connectors.md#build-your-own-mllp-ack).
+
+## A frame with a stray VT or FS
+
+MLLP starts a frame with the byte VT (0x0B) and ends it with FS (0x1C) and a CR. When one of them
+stands inside a frame, in a field's text or between two messages joined in one frame, where the
+frame ends cannot be told from its bytes. Keeping a part of it would store half a message, or lose
+one without a word, so the source refuses the frame whole: nothing of it is stored, no ACK is sent,
+and the connection closes.
+
+**What the sender sees** is a connection that closed with no answer, so most senders connect again
+and send the same frame again. A frame damaged on its way arrives whole the next time. One whose
+message holds the byte is refused every time, and a sender that sends in order keeps every message
+behind it waiting until someone corrects or skips that one. Pathways cannot answer such a frame, so
+it cannot tell the sender to move on.
+
+**What you see** is one `mllp-frame-refused` line in the log for each try, with the channel, the
+`code` and `byteOffset`, where the stray byte stood in the bytes of that connection; never the bytes
+themselves or who sent them. Each also adds one to `pathways_messages_refused_total` with the
+outcome `rejected`, so an alert on a rise in it catches a sender that keeps trying:
+
+```text
+increase(pathways_messages_refused_total{channel="adt-in", outcome="rejected"}[15m]) > 3
+```
+
+`pathways status`, `pathways messages` and the health report do not show it, since nothing was
+stored. A source that dials out is the one exception: health shows it `down` until it has dialled
+again.
+
+| Code                       | What stood inside the frame                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| `MLLP_PAYLOAD_CONTAINS_VT` | a VT                                                                                   |
+| `MLLP_PAYLOAD_CONTAINS_FS` | an FS with neither a CR, a LF nor the next frame's VT after it                         |
+| `MLLP_FS_WITHOUT_CR`       | an FS with no CR after it, on a connection the source [dialled](#dial-out-to-a-sender) |
+| `MLLP_LF_AFTER_FS`         | an FS with a LF after it, on a connection the source [dialled](#dial-out-to-a-sender)  |
+
+**To fix it**, find the message at the sender: it is the one at the head of its queue, with no
+acknowledgment. If the byte is in a field, have the sender leave it out or write it as the HL7
+escape `\X0B\` (VT) or `\X1C\` (FS), then send the message again. If two messages were joined, have
+it send each in its own frame. If the message is not needed, skip it at the sender, and the ones
+behind it follow.
 
 ## Send messages
 

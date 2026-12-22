@@ -199,6 +199,14 @@ These are on `main` and land in the next release:
   that refusal: a 5xx is rejected, and a 4xx is retried under its own code. Before, either was
   retried as a lost connection.
   <!-- changesets: runtime-dependency-updates -->
+- **An MLLP message that was stored is answered, whatever comes behind it.** When a sender puts a
+  message and bytes the source cannot read in the same write, the source answers the message before
+  it closes the connection. Before, it closed at once, so the sender sent a stored message again.
+  <!-- changesets: mllp-refused-frames -->
+- **An MLLP frame with a stray start or end byte inside it is refused whole.** Nothing of it is
+  stored or answered, and the engine logs `mllp-frame-refused` and counts it in the metrics. Before,
+  the Docker image could store and deliver the part of the message before the stray byte.
+  <!-- changesets: mllp-refused-frames -->
 
 ---
 

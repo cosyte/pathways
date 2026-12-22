@@ -101,8 +101,8 @@ What ends a read that hangs depends on the database, since Pathways sets no quer
 - **Each message counts once on each channel.** A message handed from one channel to another, by a
   channel destination or `ctx.route`, counts as received on each, once; the hand-off counts as a
   delivery of the channel it leaves. Each piece of a batch counts as a message. A body the source
-  refused (a compressed HTTP body, a frame with a second message header) counts in
-  `pathways_messages_refused_total` and never as received.
+  refused (a compressed HTTP body, an MLLP frame with a second message header or a stray VT or FS)
+  counts in `pathways_messages_refused_total` and never as received.
 - **The settled counters follow the `settled` event.** Each event adds one to
   `pathways_messages_settled_total` and one per destination to
   `pathways_settled_destinations_total`, under the state the event gives that destination.

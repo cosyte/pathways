@@ -30,7 +30,7 @@ export type SourceAckCode = "AA" | "AE" | "AR";
  * Why an MLLP source answers as it does: `stored` (the message is durable or, on a channel that
  * stores nothing, every destination accepted it), `store-failed` (it could not be stored, and
  * `onStoreFailure` asked for an ACK), `unreadable` (it was stored, marked failed, because it has no
- * usable header or arrived damaged), or `rejected` (on a channel that stores nothing, the transform
+ * usable header), or `rejected` (on a channel that stores nothing, the transform
  * failed or a destination rejected it, so sending it again will not help; answered `AE`).
  *
  * @example
@@ -54,8 +54,7 @@ export interface AckRequest {
   readonly reason: AckReason;
   /**
    * For an `unreadable` message, what was wrong, as a stable code: one of `@cosyte/hl7`'s parse
-   * codes (such as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or
-   * `MLLP_TRAILING_BYTES`.
+   * codes (such as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID` or `MULTIPLE_MESSAGES`.
    */
   readonly problem: string | undefined;
   /**

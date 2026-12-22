@@ -99,6 +99,7 @@ See [Route messages between channels](./route-between-channels.md).
 | `mllp-store-failed`                                                | an MLLP message could not be stored; `onStoreFailure` says what was answered                                                                                                                  |
 | `mllp-pass-rejected`                                               | on a channel that stores nothing, an MLLP message was refused for good (`code`), and answered `AE`                                                                                            |
 | `mllp-unreadable`                                                  | an MLLP message was stored as failed, with its `problem`                                                                                                                                      |
+| `mllp-frame-refused`                                               | an MLLP frame held a start or end byte and was refused whole (`code`, `byteOffset`): nothing stored, no ACK, and the connection closed                                                        |
 | `mllp-tls-refused`                                                 | a TLS handshake on an MLLP source failed, such as a client without a certificate                                                                                                              |
 | `mllp-connection-refused`                                          | an MLLP source closed a connection at accept because it held `maxConnections` already; with the cap and its `code`, never who connected                                                       |
 | `mllp-connection-aged`                                             | an MLLP source closed a connection older than `maxConnectionAgeMs` after its message's ACK, so the sender connects again                                                                      |
@@ -216,12 +217,22 @@ a tcp destination's framing cannot carry.
 
 ## MLLP problem codes
 
-When an MLLP source stores a message as failed, the reason is one of `@cosyte/hl7`'s parse codes (such
-as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or `MLLP_TRAILING_BYTES`. An ACK builder
-receives it as `problem`. `MULTIPLE_MESSAGES` means the frame held a second message header (`MSH`,
-`FHS` or `BHS`, in any case, behind or inside the id any bytes that are not printable ASCII, or a
-whole header such as `MSH|^~\&|` anywhere on a line): a frame is one message. On an `hl7v2` channel the engine stores a body from any other source that holds
-one as failed with `inbound: MULTIPLE_MESSAGES` too, and an HTTP source answers it 422.
+When an MLLP source stores a message as failed, the reason is one of `@cosyte/hl7`'s parse codes
+(such as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID` or `MULTIPLE_MESSAGES`. An ACK builder receives it
+as `problem`. `MULTIPLE_MESSAGES` means the frame held a second message header (`MSH`, `FHS` or
+`BHS`, in any case, behind or inside the id any bytes that are not printable ASCII, or a whole
+header such as `MSH|^~\&|` anywhere on a line): a frame is one message. On an `hl7v2` channel the
+engine stores a body from any other source that holds one as failed with
+`inbound: MULTIPLE_MESSAGES` too, and an HTTP source answers it 422.
+
+`MLLP_PAYLOAD_CONTAINS_VT`, `MLLP_PAYLOAD_CONTAINS_FS`, `MLLP_FS_WITHOUT_CR` and `MLLP_LF_AFTER_FS`
+are the codes of an `mllp-frame-refused` line, for a frame nothing of which was stored: see
+[A frame with a stray VT or FS](./send-and-receive-mllp.md#a-frame-with-a-stray-vt-or-fs). An
+`mllp-source-error` line with `MLLP_MISSING_LEADING_VT` means bytes came outside any frame, and one
+with `MLLP_FRAME_TOO_LARGE` a frame over `maxMessageSize`. Pathways 0.0.9 and earlier could store
+part of a frame with a stray VT under the code `MLLP_TRAILING_BYTES`, so a message stored then can
+still show it.
+
 `MULTIPLE_PATIENTS` is the transform worker's code for a message holding a second PID where the
 structure HL7 publishes for its type allows one; see [Work with formats](./work-with-formats.md).
 

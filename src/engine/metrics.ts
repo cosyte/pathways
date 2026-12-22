@@ -88,8 +88,9 @@ export type ReceiveOutcome = "stored" | "not_stored";
 /**
  * The outcome a refused body counts under: `unreadable` (kept as a failed message with no
  * transform run and answered with an error, such as a frame with a second message header or a
- * batch piece that cannot be read) or `rejected` (an HTTP source answered 400, 413, 415 or 422
- * before storing anything, such as for a compressed body).
+ * batch piece that cannot be read) or `rejected` (refused before storing anything: an HTTP source
+ * answered 400, 413, 415 or 422, such as for a compressed body, or an MLLP source refused a frame
+ * with a start or end byte inside it).
  *
  * @example
  * ```ts
@@ -546,6 +547,18 @@ export class EngineMetrics {
    */
   sourceRefused(channel: string, status: number): void {
     if (REFUSED_BODY_STATUSES.has(status)) this.add(this.refusals, [channel, "rejected"]);
+  }
+
+  /**
+   * Counts a frame an MLLP source of `channel` refused whole, nothing of it stored, as `rejected`.
+   *
+   * @example
+   * ```ts
+   * metrics.frameRefused("adt");
+   * ```
+   */
+  frameRefused(channel: string): void {
+    this.add(this.refusals, [channel, "rejected"]);
   }
 
   /**
