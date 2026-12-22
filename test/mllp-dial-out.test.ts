@@ -385,24 +385,30 @@ describe("an MLLP source that dials out, as it stops", () => {
     expect(peer.connections[0]?.frames.map((ack) => msaOf(ack))).toEqual([["AA", "MSG00001"]]);
   });
 
-  it("does not wait for a peer that never closes its side", async () => {
+  it("does not wait for a peer that never closes its side, to dial again or to stop", async () => {
+    const stray = frame(MSG(2));
+    stray[stray.indexOf("TESTPATIENT", 0, "latin1")] = 0x0b;
+    let connections = 0;
     // Held open on the peer's side, past the end the source sends.
     const server = createNetServer({ allowHalfOpen: true }, (socket) => {
       taken.push(socket);
+      connections += 1;
       socket.on("error", () => undefined);
       socket.resume();
+      if (connections === 1) socket.write(Buffer.concat([frame(MSG(1)), stray]));
     });
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
-    const { sink, ups } = recorder();
+    const { sink, stored, ups } = recorder(50);
     const { source } = await startSource(sink, {
       connect: {
         host: "127.0.0.1",
         port: typeof address === "object" && address !== null ? address.port : 0,
       },
     });
-    await until(() => ups.length === 1);
+    await until(() => ups.length === 2);
+    expect(stored).toEqual([MSG(1)]);
     const outcome = await Promise.race([
       source.stop().then(() => "stopped"),
       sleep(4_000, "still waiting"),

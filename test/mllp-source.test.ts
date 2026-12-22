@@ -718,7 +718,12 @@ describe("MllpSource, cutting off a connection whose message is not answered yet
     await stopping;
 
     expect(events.filter((e) => e.level === "warn")).toEqual([
-      { level: "warn", event: "mllp-source-error", name: "MllpConnectionError", code: "ECONNRESET" },
+      {
+        level: "warn",
+        event: "mllp-source-error",
+        name: "MllpConnectionError",
+        code: "ECONNRESET",
+      },
     ]);
   });
 

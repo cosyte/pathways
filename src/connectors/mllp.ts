@@ -497,12 +497,9 @@ export class MllpSource implements SourceConnector {
       });
     });
     // Our side has ended, with every ACK written out: a peer that never closes its own must not
-    // hold up the next dial, or a stop.
+    // hold up the next dial, or a stop. On a socket that has closed by then this does nothing.
     socket.once("finish", () => {
-      const grace = setTimeout(() => socket.destroy(), DIALLED_CLOSE_GRACE_MS);
-      socket.once("close", () => {
-        clearTimeout(grace);
-      });
+      setTimeout(() => socket.destroy(), DIALLED_CLOSE_GRACE_MS).unref();
     });
     // A stop closes the connection once the message it is handling has been stored and answered
     // (`holdOpenFor`, above), and cuts it off at `drainTimeoutMs`. One that came as the stop
