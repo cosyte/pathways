@@ -23,6 +23,9 @@ name: Databases
 # reports. Never rename that job. The others report as `databases (<server>)` and
 # `databases (server-free)`: a ruleset names the last job, which stands for all of them.
 #
+# Every night the same jobs run on main, and each server's then runs the long soak as well: many
+# rounds of test/soak.test.ts, which every other run makes one of, from seeds of that night's own.
+#
 # Each image is pinned by digest, with its tag and version in the comment above it. To move one,
 # look up the tag's current digest and change the two together. The SQL Server image is published
 # for amd64 only, so its digest is a single manifest rather than a multi-platform index.
@@ -36,10 +39,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # Nightly on main at 04:23 UTC. An odd minute: GitHub delays scheduled runs at the top of the hour.
+    - cron: "23 4 * * *"
   workflow_dispatch:
 
+# By event too, so that a merge to main never cancels the nightly run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -143,6 +150,12 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 1
+      # A failure names its seed: PATHWAYS_SOAK_SEED runs that one again.
+      - name: The long soak, nightly
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        env:
+          RUN: ${{ github.run_number }}
+        run: PATHWAYS_SOAK_SEED=$((RUN * 100)) PATHWAYS_SOAK_ROUNDS=20 pnpm exec vitest run test/soak.test.ts --reporter=verbose --reporter=github-actions
 
   # The files that reach no server, once. No server runs here and no URL is set, and a file that asks
   # for one fails.
