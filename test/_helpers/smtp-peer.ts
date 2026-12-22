@@ -22,6 +22,10 @@ export interface PeerOptions {
     | undefined;
   /** The SIZE it offers, or undefined to offer none. */
   readonly size?: number | undefined;
+  /** Offer PIPELINING, so the client sends MAIL, RCPT and DATA without waiting for each reply. */
+  readonly pipelining?: boolean;
+  /** Close the connection in place of answering DATA. */
+  readonly hangUpAtData?: boolean;
   /** The reply to EHLO. Default 250. */
   readonly ehlo?: number;
   /** The reply to STARTTLS. Default 220. */
@@ -109,6 +113,7 @@ function converse(start: Socket, options: PeerOptions, taken: Taken[], commands:
     if (options.starttls !== undefined && !secure) lines.push("STARTTLS");
     if (options.auth !== undefined) lines.push(`AUTH ${options.auth.mechanisms.join(" ")}`);
     if (options.size !== undefined) lines.push(`SIZE ${String(options.size)}`);
+    if (options.pipelining === true) lines.push("PIPELINING");
     lines.push("8BITMIME");
     lines.forEach((line, index) => {
       send(`250${index === lines.length - 1 ? " " : "-"}${line}`);
@@ -181,6 +186,8 @@ function converse(start: Socket, options: PeerOptions, taken: Taken[], commands:
       const code = options.rcpt?.(address) ?? 250;
       if (code < 400) to.push(address);
       send(`${String(code)} rcpt`);
+    } else if (verb === "DATA" && options.hangUpAtData === true) {
+      socket.end();
     } else if (verb === "DATA") {
       const code = options.data ?? 354;
       send(`${String(code)} go on`);
