@@ -447,7 +447,7 @@ describe("a message one channel hands another", () => {
     const h = await harness({
       "a-target": TARGET + OUT,
       feeder:
-        "format: text\nsource:\n  file: { dir: ../../data/in }\ndestinations:\n  - channel: a-target\n",
+        "format: text\nsource:\n  file: { dir: ../../data/in }\ndestinations:\n  - channel: { name: a-target }\n",
     });
     await asleep(h);
     await h.from["feeder"]?.send("SYN-1");
