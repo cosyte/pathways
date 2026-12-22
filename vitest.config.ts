@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { cosyteVitest } from "@cosyte/vitest-config";
 import { configDefaults } from "vitest/config";
 
+import { partFiles, testPart } from "./test/_helpers/parts.js";
+
 /** The coverage floor in `quality-floor.json`, for every metric. */
 interface CoverageFloor {
   readonly lines: number;
@@ -31,6 +33,13 @@ if (process.platform === "win32" && runnerTemp !== undefined && runnerTemp !== "
   process.env["TMP"] = runnerTemp;
 }
 
+// CI's `databases` workflow runs the suite in two parts, named by PATHWAYS_TEST_PART; everywhere else
+// the variable is unset and the whole suite runs. A part alone covers less than the whole, so the
+// floor is not judged on it: the workflow's last job merges each server's part with the other one
+// and judges the merged coverage here, at the same floor, with the variable unset.
+const part = testPart(process.env);
+const suite = partFiles(part);
+
 /**
  * Vitest config for `@cosyte/pathways` from the shared @cosyte/vitest-config standard, gated at the
  * floor in `quality-floor.json`. Add `src/<dir>` names to `coverageDirs` to gate each directory on
@@ -38,11 +47,14 @@ if (process.platform === "win32" && runnerTemp !== undefined && runnerTemp !== "
  */
 export default cosyteVitest({
   coverageDirs: [],
-  coverageThresholds: { lines, branches, functions, statements },
+  coverageThresholds:
+    part === undefined
+      ? { lines, branches, functions, statements }
+      : { lines: 0, branches: 0, functions: 0, statements: 0 },
   test: {
     globals: false,
     environment: "node",
-    include: ["test/**/*.test.ts", "src/**/*.test.ts"],
+    include: suite.include,
     // Skipped on Windows: test/scripts/phi-scan.test.ts starts the scanner through
     // node_modules/.bin/tsx, which is a shell script there (the runnable link is tsx.cmd), so every
     // case fails to start. The reason lives here, not in that file: it holds the scanner's own
@@ -50,6 +62,7 @@ export default cosyteVitest({
     // changed only with them. The scan itself runs on Windows CI too (`pnpm phi-scan` in verify).
     exclude: [
       ...configDefaults.exclude,
+      ...suite.exclude,
       ...(process.platform === "win32" ? ["test/scripts/phi-scan.test.ts"] : []),
     ],
     testTimeout: 10_000,
