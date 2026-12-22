@@ -621,10 +621,27 @@ function reportStoreError(error: unknown, io: CliIo, command = "start"): number 
   const refusal = error instanceof StorageError ? STORAGE_REFUSALS[error.reason] : undefined;
   const code = errorCode(error);
   io.err(
-    `pathways: ${refusal ?? STORAGE_REFUSALS.open}${code === undefined ? "" : ` (${code})`}.\n`,
+    `pathways: ${refusal ?? STORAGE_REFUSALS.open}${code === undefined ? "" : ` (${code})`}.${codeHint(code)}\n`,
   );
   return EXIT.failed;
 }
+
+/**
+ * What to do about a database error whose code alone does not say, to print after the sentence that
+ * carries the code: a space and fixed text, or nothing for any other code. A pool opens connections
+ * for as long as a command runs, so every place that reports a database's code asks here.
+ *
+ * `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED` is mysql2's, from 3.26: a MySQL login that sends the password
+ * under the server's public key, on a connection without TLS, where the key could be swapped.
+ */
+function codeHint(code: string | undefined): string {
+  return code === "PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED" ? ` ${MYSQL_LOGIN_NEEDS_TLS}` : "";
+}
+
+/** What `pathways` says about a MySQL login the driver will not send without TLS. */
+const MYSQL_LOGIN_NEEDS_TLS =
+  "This MySQL login needs TLS: without it, anyone on the network path could take the password, so the driver stopped. " +
+  "Connect with TLS: in pathways.yaml, set tls under storage.mysql in place of plaintext: true.";
 
 /** What `pathways` says when a database will not open. */
 const STORAGE_REFUSALS: Readonly<Record<StorageError["reason"], string>> = {
@@ -949,7 +966,7 @@ async function joinNode(heartbeat: NodeHeartbeat, io: CliIo): Promise<true | num
     // The database refused the row or went away; its own text can name the server.
     const code = errorCode(error);
     io.err(
-      `pathways: the node row could not be written${code === undefined ? "" : ` (${code})`}.\n`,
+      `pathways: the node row could not be written${code === undefined ? "" : ` (${code})`}.${codeHint(code)}\n`,
     );
     return EXIT.failed;
   }
@@ -1016,7 +1033,7 @@ async function takeLease(
     // The database refused the request or went away; its own text can name the server.
     const code = errorCode(error);
     io.err(
-      `pathways: the engine lease could not be taken${code === undefined ? "" : ` (${code})`}.\n`,
+      `pathways: the engine lease could not be taken${code === undefined ? "" : ` (${code})`}.${codeHint(code)}\n`,
     );
     return EXIT.failed;
   }
@@ -1129,7 +1146,9 @@ async function runEngine(
     // Anything else (a database server that went away, say) is reported by its code alone: a
     // driver's own text can name the server, the login or a stored value.
     const code = errorCode(error);
-    io.err(`pathways: the engine stopped on an error${code === undefined ? "" : ` (${code})`}.\n`);
+    io.err(
+      `pathways: the engine stopped on an error${code === undefined ? "" : ` (${code})`}.${codeHint(code)}\n`,
+    );
     return EXIT.failed;
   } finally {
     run.onStopping();
@@ -1648,7 +1667,7 @@ async function operator(
     }
     // The database refused a read or a write (it can be busy for longer than the wait, or full).
     const code = errorCode(error) ?? (error instanceof Error ? error.name : "error");
-    io.err(`pathways: the command could not finish (${code}).\n`);
+    io.err(`pathways: the command could not finish (${code}).${codeHint(code)}\n`);
     return EXIT.failed;
   } finally {
     // Each hook gets up to its time limit to send what is queued; the command waits no longer.

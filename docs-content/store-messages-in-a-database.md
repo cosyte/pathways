@@ -118,6 +118,43 @@ Our Terraform module for Azure, `cosyte/terraform-azurerm-pathways`, gives these
 `postgres.database_user` output is the database user, and its identity's `client_id` is the value
 for `AZURE_CLIENT_ID`.
 
+### MySQL logins that need TLS
+
+With `plaintext: true`, a login to MySQL can fail with this code:
+
+```text
+pathways: the database could not be opened (PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED). This MySQL login needs TLS: without it, anyone on the network path could take the password, so the driver stopped. Connect with TLS: in pathways.yaml, set tls under storage.mysql in place of plaintext: true.
+```
+
+Without TLS, such a login protects the password with a public key it asks the server for. Someone on
+the network path could answer with a key of their own and recover the password, so from version 3.26
+the `mysql2` driver does not ask.
+
+- **Which accounts.** Accounts that use the `caching_sha2_password` plugin, which is MySQL's default
+  from version 8.0.4. By the driver's code, accounts that use `sha256_password` fail at every login. To
+  see an account's plugin, run `SELECT user, host, plugin FROM mysql.user`.
+- **When.** A `caching_sha2_password` login needs no key while the server has the account in its login
+  cache, so the same setup can work for a while. In our test on MySQL 8.4.13 with `mysql2` 3.27.0, a
+  login that worked failed after the server restarted, and after `FLUSH PRIVILEGES`: both empty the
+  cache. A running engine opens new connections too, so it can stop with the same code.
+
+To fix it, turn on TLS: take out `plaintext: true` and name the CA that signed the server's
+certificate.
+
+```yaml title="pathways.yaml"
+storage:
+  mysql:
+    url: { env: PATHWAYS_DATABASE_URL }
+    tls:
+      ca: certs/db-ca.pem
+```
+
+Use `tls: {}` when a public CA signed the certificate.
+
+If you cannot turn on TLS yet, `npm install mysql2@3.25.0` brings back a driver that asks for the key.
+Use it only on a network you trust, and for a short time: it carries the risk above, and it lacks a
+security fix from 3.26.5, which limits the size of the packets the driver accepts from a server.
+
 ### MySQL and MariaDB: prepared statements
 
 On MySQL and MariaDB, every statement that carries a value runs as a prepared statement: the
