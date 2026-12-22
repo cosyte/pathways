@@ -173,30 +173,32 @@ See [Route messages between channels](./route-between-channels.md).
 A retried delivery stores and logs a code. These come from Pathways' own connectors; a network error
 keeps the operating system's code, such as `ECONNREFUSED` or `ENOTFOUND`.
 
-| Code                      | Connector | Meaning                                                                               |
-| ------------------------- | --------- | ------------------------------------------------------------------------------------- |
-| `CONNECT_TIMEOUT`         | MLLP      | no connection within `ackTimeout`                                                     |
-| `ACK_TIMEOUT`             | MLLP      | no ACK within `ackTimeout`                                                            |
-| `ACK_AR`, `ACK_CR`        | MLLP      | the receiver answered with a reject code                                              |
-| `ACK_UNREADABLE`          | MLLP      | the answer was not an ACK Pathways could read                                         |
-| `ACK_CONTROL_ID_MISMATCH` | MLLP      | the ACK answered another message's MSH-10                                             |
-| `MLLP_CONNECTION`         | MLLP      | the connection ended with no other code                                               |
-| `CONNECT_TIMEOUT`         | tcp       | no connection within `timeout`                                                        |
-| `REPLY_TIMEOUT`           | tcp       | no whole reply within `timeout`                                                       |
-| `WRITE_TIMEOUT`           | tcp       | the output was not taken in within `timeout`, with no `expectReply`                   |
-| `REPLY_OVERSIZE`          | tcp       | the reply was longer than `maxMessageSize`                                            |
-| `REPLY_BAD_LENGTH`        | tcp       | the reply's inclusive length prefix was smaller than the prefix                       |
-| `CONNECTION_CLOSED`       | tcp       | the receiver closed before a whole reply                                              |
-| `REPLY_RETRY`             | tcp       | the reply check said `retry`                                                          |
-| `REPLY_CHECK_FAILED`      | tcp       | the reply check threw, ran out of time or said something else                         |
-| `ABORTED`                 | tcp       | the channel was halted while the delivery ran                                         |
-| `TCP_CONNECTION`          | tcp       | the connection failed with no other code                                              |
-| `HTTP_<status>`           | HTTP      | a 408, 425, 429 or 5xx answer, or a held 3xx                                          |
-| `ETIMEDOUT`               | HTTP      | no answer within `timeout`                                                            |
-| `ACK_AE`, `ACK_CE`        | HTTP      | with `ack: xml`, the acknowledgement answered with an error code                      |
-| `ACK_UNREADABLE`          | HTTP      | with `ack: xml`, the answer was not exactly one acknowledgement in the one shape read |
-| `ACK_CONTROL_ID_MISMATCH` | HTTP      | with `ack: xml`, the acknowledgement answered another `MSH.10`                        |
-| `DELIVERY_TIMEOUT`        | any       | the attempt ran past its deadline, cut off                                            |
+| Code                       | Connector | Meaning                                                                               |
+| -------------------------- | --------- | ------------------------------------------------------------------------------------- |
+| `CONNECT_TIMEOUT`          | MLLP      | no connection within `ackTimeout`                                                     |
+| `ACK_TIMEOUT`              | MLLP      | no ACK within `ackTimeout`                                                            |
+| `ACK_AR`, `ACK_CR`         | MLLP      | the receiver answered with a reject code                                              |
+| `ACK_UNREADABLE`           | MLLP      | the answer was not an ACK Pathways could read                                         |
+| `ACK_CONTROL_ID_MISMATCH`  | MLLP      | the ACK answered another message's MSH-10                                             |
+| `MLLP_PAYLOAD_CONTAINS_VT` | MLLP      | the ACK held a VT inside its frame                                                    |
+| `MLLP_FS_WITHOUT_CR`       | MLLP      | the ACK held an FS with no CR after it                                                |
+| `MLLP_CONNECTION`          | MLLP      | the connection ended with no other code                                               |
+| `CONNECT_TIMEOUT`          | tcp       | no connection within `timeout`                                                        |
+| `REPLY_TIMEOUT`            | tcp       | no whole reply within `timeout`                                                       |
+| `WRITE_TIMEOUT`            | tcp       | the output was not taken in within `timeout`, with no `expectReply`                   |
+| `REPLY_OVERSIZE`           | tcp       | the reply was longer than `maxMessageSize`                                            |
+| `REPLY_BAD_LENGTH`         | tcp       | the reply's inclusive length prefix was smaller than the prefix                       |
+| `CONNECTION_CLOSED`        | tcp       | the receiver closed before a whole reply                                              |
+| `REPLY_RETRY`              | tcp       | the reply check said `retry`                                                          |
+| `REPLY_CHECK_FAILED`       | tcp       | the reply check threw, ran out of time or said something else                         |
+| `ABORTED`                  | tcp       | the channel was halted while the delivery ran                                         |
+| `TCP_CONNECTION`           | tcp       | the connection failed with no other code                                              |
+| `HTTP_<status>`            | HTTP      | a 408, 425, 429 or 5xx answer, or a held 3xx                                          |
+| `ETIMEDOUT`                | HTTP      | no answer within `timeout`                                                            |
+| `ACK_AE`, `ACK_CE`         | HTTP      | with `ack: xml`, the acknowledgement answered with an error code                      |
+| `ACK_UNREADABLE`           | HTTP      | with `ack: xml`, the answer was not exactly one acknowledgement in the one shape read |
+| `ACK_CONTROL_ID_MISMATCH`  | HTTP      | with `ack: xml`, the acknowledgement answered another `MSH.10`                        |
+| `DELIVERY_TIMEOUT`         | any       | the attempt ran past its deadline, cut off                                            |
 
 A `delivery-retry` line's `retryInMs` is the backoff, or the wait a 429's or a 503's `Retry-After`
 asked for when that is longer, up to the destination's `retry.max`, 5 minutes by default. A

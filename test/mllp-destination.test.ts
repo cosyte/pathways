@@ -145,6 +145,7 @@ describe("MllpDestination", () => {
       const { port } = receiver.address() as AddressInfo;
       const error = await outcome(destination(port).deliver(message(1)));
       expect(error).toBeInstanceOf(MllpDeliveryError);
+      expect(error).toMatchObject({ code: "MLLP_PAYLOAD_CONTAINS_VT" });
       expect(error).not.toBeInstanceOf(DeliveryRejected);
     } finally {
       await new Promise<void>((resolve) => receiver.close(() => resolve()));
