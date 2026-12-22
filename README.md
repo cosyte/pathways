@@ -194,6 +194,11 @@ What follows is in the latest release, the one on npm:
 
 These are on `main` and land in the next release:
 
+- **A refusal from a pipelining mail server is kept.** When a mail server that offers `PIPELINING`
+  refuses the sender or every recipient and then closes the connection, the SMTP destination reads
+  that refusal: a 5xx is rejected, and a 4xx is retried under its own code. Before, either was
+  retried as a lost connection.
+  <!-- changesets: runtime-dependency-updates -->
 - **A refused MySQL login says what to do.** When a MySQL login fails with
   `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`, `pathways` names the setting to change beside the code.
   <!-- changesets: mysql-login-needs-tls -->

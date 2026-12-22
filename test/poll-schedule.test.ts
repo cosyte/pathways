@@ -95,6 +95,8 @@ describe("poll: in channel.yaml", () => {
     ["  poll: { every: 1s, timezone: UTC }\n", "timezone: goes with cron"],
     ["  poll: { cron: '0 2 * * * *' }\n", "cron expression of five fields"],
     ["  poll: { cron: '61 * * * *' }\n", "cron expression of five fields"],
+    // A stepped range that ends outside its field, though no step lands on that end.
+    ["  poll: { cron: '0 0-24/7 * * *' }\n", "cron expression of five fields"],
     ["  poll: { cron: '0 2 * * *', timezone: Mars/Base }\n", "a time zone name"],
     ["  poll: 0\n", "poll"],
     ["  poll: { every: 0s }\n", "at least 1ms"],
