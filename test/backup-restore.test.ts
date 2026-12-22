@@ -9,7 +9,7 @@
 // which holds the client tools of its version: PATHWAYS_TEST_CONTAINERS names it, as
 // `postgres=<container>`, comma separated, beside the server's URL.
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -345,6 +345,11 @@ destinations:
     if (database.kind === "sqlserver") await dropDatabase(database, nameOf(restored));
   }
   const target: Target = { database, root, url: restored.url };
+  if (database.kind === "sqlserver") {
+    // The names a reader takes from the list are the ones the restore is given.
+    const listed = follow("list-files-sqlserver.sh", target, { BACKUP: backup });
+    expect(listed).toMatch(new RegExp(`^${lostName} .*\\n${lostName}_log `, "m"));
+  }
   follow(`restore-${database.kind}.sh`, target, {
     BACKUP: backup,
     DATA_FILE: lostName,

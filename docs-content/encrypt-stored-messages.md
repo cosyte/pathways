@@ -110,7 +110,8 @@ key's id.
    the server no longer keeps earlier versions of the rewritten rows, as below. On either, keep the
    old key while any copy or backup of the database made before rekey may still be restored: it holds
    every value under the old key, and restoring it once the key is gone loses every stored message in
-   it. Destroy those copies first, or keep the key until they have aged out.
+   it. Destroy those copies first, or keep the key until they have aged out. See
+   [what to keep with a backup](./back-up-and-restore.md#what-to-keep).
 
 On SQLite, `rekey` overwrites a rewritten value's old bytes in the database file, and when it
 finishes, empties the write-ahead log (`pathways.db-wal`), which still held them, into the file, so

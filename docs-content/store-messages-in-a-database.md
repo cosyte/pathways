@@ -133,6 +133,14 @@ large pool against one server, raise `max_prepared_stmt_count` to at least 128 t
 they open together, plus what other applications on that server prepare. A statement over the cap
 fails with the server's error 1461 (`ER_MAX_PREPARED_STMT_COUNT_REACHED`).
 
+## Back up the database
+
+The database is the only place a message is kept once its sender has been answered.
+[Take and restore a backup of the message store](./back-up-and-restore.md) has the commands for each database,
+and the step a restore must not skip: moving the id counters, so that no message id is used twice. On
+SQLite, never copy the file alone while the engine runs: the latest messages are in the write-ahead
+log beside it.
+
 ## Empty the SQLite write-ahead log after a delete
 
 Retention deletes messages, and [`storage.content:
@@ -339,6 +347,7 @@ change: its engines write no node row, and `pathways nodes` says there are none 
 
 ## Related
 
+- [Take and restore a backup of the message store](./back-up-and-restore.md).
 - [How storage and encryption work](./storage-and-encryption.md).
 - [Running more than one engine](./running-more-than-one-engine.md).
 - [Upgrade Pathways](./upgrade-pathways.md).

@@ -159,6 +159,13 @@ A key was removed while values it wrapped are still stored. Put it back in `encr
 or its key does not match: a key with that id that is not the one that wrote it, or a changed row. It
 is never passed on garbled.
 
+## The database is lost or damaged
+
+Stop every engine and keep what is left of the database. Then follow
+[Take and restore a backup of the message store](./back-up-and-restore.md#restore) from its first step. Do not
+start an engine on a restored database before its id counters are moved: new messages would take ids
+used before, replace files already written, and be dropped by receivers as duplicates.
+
 ## Still stuck
 
 Open an issue on [the repository](https://github.com/cosyte/pathways/issues) with the command, the

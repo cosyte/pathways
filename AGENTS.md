@@ -20,7 +20,9 @@ pnpm test
 
 The storage, engine and operator tests run on SQLite, and on PostgreSQL, MySQL, MariaDB, and SQL
 Server when an administrator's URL for each is set (`PATHWAYS_TEST_POSTGRES_URL` and the like). CI's
-`databases` workflow runs one job per server. The SFTP location runs against a stand-in for the
+`databases` workflow runs one job per server. `test/backup-restore.test.ts` runs the commands of
+`docs-content/back-up-and-restore.md` as they stand on the page, a server's inside the container
+`PATHWAYS_TEST_CONTAINERS` names (`postgres=<container>`): a changed command there is a changed test. The SFTP location runs against a stand-in for the
 `ssh2` package everywhere, and against OpenSSH's own server where `PATHWAYS_TEST_SSHD` names the
 `sshd` binary: CI's `sftp` workflow sets it. The S3 and Azure Blob locations run against a store in
 memory everywhere, and against LocalStack's S3 and Azurite where `PATHWAYS_TEST_S3_ENDPOINT` and

@@ -40,6 +40,7 @@
         "send-email-over-smtp",
         "work-with-formats",
         "store-messages-in-a-database",
+        "back-up-and-restore",
         "encrypt-stored-messages",
         "read-secrets",
         "secure-endpoints",

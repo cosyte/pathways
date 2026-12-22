@@ -164,7 +164,7 @@ runs dry and says so.
 Once verify shows only the differences you expect, merge the candidate's branch, without the storage
 change above. Then:
 
-1. Upgrading from Pathways 0.0.1? Take a backup of the database first: 0.0.1 cannot run on a
+1. Upgrading from Pathways 0.0.1? Take a [backup of the database](./back-up-and-restore.md) first: 0.0.1 cannot run on a
    database a later version has opened (see [Roll back](#back-to-pathways-001)).
 2. Install the new version where the engine runs (`npm install @cosyte/pathways@<version>`, or the new
    image).
@@ -211,7 +211,9 @@ a later version has opened the database (with `pathways start` or any command th
 stops with `the database schema could not be brought up to date`.
 
 The only way back to 0.0.1 is the backup taken before the upgrade: stop every engine, restore that
-backup, then start 0.0.1. Messages stored after the backup are not in it.
+backup, then start 0.0.1. Messages stored after the backup are not in it, and new ones would take their ids:
+[restore it step by step](./back-up-and-restore.md#restore), moving the id counters before 0.0.1
+starts.
 
 ## Contract
 

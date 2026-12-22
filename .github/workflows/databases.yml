@@ -134,6 +134,8 @@ jobs:
       - name: Every test that can reach a server, on SQLite and ${{ matrix.database }}, under coverage
         env:
           DATABASE: ${{ matrix.database }}
+          # The restore drill runs the backup page's commands in the server's own container.
+          PATHWAYS_TEST_CONTAINERS: ${{ matrix.database }}=${{ job.services.server.id }}
         run: pnpm exec vitest run --coverage --reporter=default --reporter=github-actions --reporter=blob --outputFile.blob="blobs/$DATABASE.json"
       - name: Keep the results and the coverage for the last job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

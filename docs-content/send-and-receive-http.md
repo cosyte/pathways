@@ -255,7 +255,9 @@ destinations:
   delivery until it is.
 - **`idempotencyHeader`** names a header sent on every attempt, `<messageId>-<seq>` such as `12-0`,
   the same for each attempt of one output, so a receiver that keeps idempotency keys drops a copy
-  it already has.
+  it already has. After you restore the database from a backup,
+  [move its id counters](./back-up-and-restore.md#3-move-the-id-counters) first, or a new message is
+  sent under a key the receiver has seen, and dropped.
 
 :::warning
 A value in a URL is written to the server's access log, and to the log of any proxy on the way.

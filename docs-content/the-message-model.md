@@ -18,7 +18,8 @@ message from another.
 A **message** is one thing a source took in: one file, one object, one MLLP frame, one HTTP request
 body. It is stored as it arrived, before the source acknowledges the sender, under an **id** the
 database numbers from 1. The id is unique within one database, never across two: a second database
-numbers its messages from 1 too.
+numbers its messages from 1 too. A database restored from a backup would number new messages with ids
+it gave before, so [move its id counters](./back-up-and-restore.md#3-move-the-id-counters) first.
 
 A **delivery** is one output on its way to one destination. When the transform has run, Pathways
 stores its outputs and makes one delivery of each output for each destination, all in one

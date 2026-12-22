@@ -15,6 +15,10 @@ destination or one bad message does not stop the others. Each rule below is the 
 Every message is stored, durably, before its source acknowledges it, and every output is recorded as
 delivered only after its destination accepted it. So a crash at any point loses nothing.
 
+That holds while the database itself survives. When it is lost and restored from a backup, the
+messages acknowledged after the backup are gone from it: see
+[Take and restore a backup of the message store](./back-up-and-restore.md#what-may-be-lost).
+
 The price is that a crash between a destination accepting an output and Pathways recording it means
 the output is sent again on restart. A receiver can, rarely, see a duplicate. Pathways sends at least
 once, not exactly once, and it flags the resend.
@@ -55,6 +59,9 @@ What the flag does not cover:
   [running more than one engine](./running-more-than-one-engine.md#fencing-what-the-epoch-does). An engine
   paused around a send can still mean that delivery is sent once more; that page says when the
   extra copy is flagged and when it is not.
+- **A delivery sent again after a restore goes out unflagged.** A restored store holds the
+  deliveries that were waiting when the backup was taken, and does not know that some were made since:
+  see [what is sent again](./back-up-and-restore.md#what-is-sent-again).
 - **The marker is as durable as the database.** On SQLite it survives a process kill. Whether it
   survives a power loss depends on the database's sync setting (SQLite's `synchronous`), the same as
   for stored messages.
@@ -80,6 +87,12 @@ An MLLP receiver can do the same with the MSH-10 control ID, which Pathways send
 
 The pair is unique within one Pathways database: a second database numbers its messages from 1 too,
 so a receiver fed by two prefixes the pair with which one sent it.
+
+A database restored from a backup numbers its next message from where the backup left off, so
+without one more step a new message gets a pair that an earlier message had. A receiver that drops
+duplicates by the pair then drops the new message, and a file destination writes it over the earlier
+one's file, with nothing logged. Before you start an engine on a restored database,
+[move its id counters](./back-up-and-restore.md#3-move-the-id-counters).
 
 ## Every attempt has a deadline
 
@@ -228,6 +241,7 @@ was never acknowledged.
 
 ## Apply it
 
+- [Take and restore a backup of the message store](./back-up-and-restore.md).
 - [Inspect, replay and clear messages](./inspect-replay-and-clear-messages.md).
 - [Check status and health](./check-status-and-health.md).
 - [Add lifecycle hooks and webhooks](./add-lifecycle-hooks.md), to page on a retry or a rejection.
