@@ -107,6 +107,9 @@ user (uid 65532). It holds no secrets and no messages, so the deploy supplies th
 - the master key and the database URL, as environment variables or files your secret store mounts
   (see [Read secrets](./read-secrets.md) and
   [Encrypt stored messages](./encrypt-stored-messages.md#use-a-key-from-a-file-or-the-environment));
+- the health endpoint's bearer token, from the environment variable or the file `health.auth` names.
+  The starter names `.pathways/health-token`, a file for your own machine, which the image does not
+  hold;
 - somewhere to write: a database server, or a volume at `/project/.pathways` for SQLite, and a
   volume for each folder a file source or destination uses. `/project` itself belongs to root, so
   each volume must be writable by uid 65532, or the container run as a user who can write it (see

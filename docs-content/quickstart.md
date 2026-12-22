@@ -35,14 +35,21 @@ channels/adt-to-lab/tests/a08.expected.hl7
 channels/adt-to-lab/tests/a08.hl7
 channels/adt-to-lab/transform.ts
 compose.yaml
+monitoring/pathways-alerts.yml
 package.json
 pathways.yaml
+scripts/health-token.ts
 ```
 
 - `pathways.yaml` holds the settings for the whole project: where messages are stored (SQLite, in
-  `.pathways/`), and the key that encrypts them.
+  `.pathways/`), the key that encrypts them, and the health endpoint a monitor asks.
 - `.pathways/dev.key` is a development key that `init` generated for this project alone. The
   `.gitignore` keeps `.pathways/` out of git, with the database beside it.
+- `scripts/health-token.ts` writes the health endpoint's bearer token to `.pathways/health-token`.
+  `npm start` runs it first, and it never replaces a token that is there. `npx pathways start` does
+  not run it: run `npm run health-token` once before that.
+- `monitoring/pathways-alerts.yml` holds alert rules for Prometheus: see
+  [Watch the engine](./watch-the-engine.md).
 - `Dockerfile` and `.dockerignore` build the project's own image on the Pathways image, with the
   channels inside: see [Deploy the image](./deploy-the-image.md).
 - `compose.yaml` and `.env.example` run the channel on the Pathways image under Docker Compose,

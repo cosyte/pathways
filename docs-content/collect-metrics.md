@@ -131,6 +131,10 @@ What ends a read that hangs depends on the database, since Pathways sets no quer
 
 ## Alert on them
 
+A project from `pathways init` carries these rules, with a few more, as
+`monitoring/pathways-alerts.yml`. [Watch the engine](./watch-the-engine.md) says what each one means
+and what to do.
+
 ```yaml title="pathways-alerts.yml" no-check a Prometheus rules file, not a Pathways file
 groups:
   - name: pathways

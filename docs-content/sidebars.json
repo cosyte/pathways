@@ -48,6 +48,7 @@
         "write-custom-connectors",
         "check-status-and-health",
         "collect-metrics",
+        "watch-the-engine",
         "pause-stop-and-reload-a-channel",
         "inspect-replay-and-clear-messages",
         "search-messages-by-metadata",

@@ -956,6 +956,9 @@ describe("check status and health", () => {
     async () => {
       const { body, ready } = await onPickedPorts(2, async ([port = 0, probePort = 0]) => {
         const dir = await starterProject();
+        // The starter's own health block, the last in its file, makes way for this one.
+        const file = join(dir, "pathways.yaml");
+        await writeFile(file, (await readFile(file, "utf8")).split(/^health:$/m)[0] ?? "");
         await addToProjectYaml(
           dir,
           `health:\n  port: ${port}\n  plaintext: true\n  auth: none\nprobes:\n  port: ${probePort}\n  plaintext: true\n`,

@@ -51,6 +51,8 @@ jobs:
         run: |
           password="$(openssl rand -hex 24)"
           key="$(openssl rand -base64 32)"
+          token="$(openssl rand -hex 24)"
+          echo "::add-mask::$token"
           echo "::add-mask::$password"
           echo "::add-mask::$key"
           cp .env.example .env
@@ -58,8 +60,9 @@ jobs:
             -e "s|^PATHWAYS_VERSION=$|PATHWAYS_VERSION=$PATHWAYS_VERSION|" \
             -e "s|^POSTGRES_PASSWORD=$|POSTGRES_PASSWORD=$password|" \
             -e "s|^PATHWAYS_KEY=$|PATHWAYS_KEY=$key|" \
+            -e "s|^PATHWAYS_HEALTH_TOKEN=$|PATHWAYS_HEALTH_TOKEN=$token|" \
             .env
-          grep -c -E '^(PATHWAYS_VERSION|POSTGRES_PASSWORD|PATHWAYS_KEY)=.+$' .env | grep -qx 3
+          grep -c -E '^(PATHWAYS_VERSION|POSTGRES_PASSWORD|PATHWAYS_KEY|PATHWAYS_HEALTH_TOKEN)=.+$' .env | grep -qx 4
 
       # PostgreSQL from Docker Hub, by its digest. The Pathways image is the one built above: `up`
       # pulls nothing, so a published image of the same tag can never stand in for it.
@@ -98,6 +101,42 @@ jobs:
           # Stored, the inbox keeps no plaintext copy.
           docker compose cp pathways:/project/data/adt-to-lab/in "$RUNNER_TEMP/in"
           test -z "$(find "$RUNNER_TEMP/in" -type f)"
+
+      # Published to the runner's loopback only, and only for who holds the token.
+      - name: The health endpoint serves the metrics to who sends the token, and to no one else
+        run: |
+          token="$(sed -n 's/^PATHWAYS_HEALTH_TOKEN=//p' .env)"
+          url=http://127.0.0.1:9090/metrics
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$url")" = 401
+          curl --silent --fail --header "Authorization: Bearer $token" "$url" > "$RUNNER_TEMP/metrics"
+          grep -qx 'pathways_store_up 1' "$RUNNER_TEMP/metrics"
+          test "$(docker compose port pathways 9090)" = 127.0.0.1:9090
+
+      # SIGSTOP freezes the engine, which then answers nothing, as a hung process does. The health
+      # check must end it, and Docker start it again.
+      - name: An engine that is stuck is ended by the health check and started again
+        run: |
+          container="$(docker compose ps --quiet pathways)"
+          docker compose exec -T pathways /nodejs/bin/node --eval '
+            const { readFileSync } = require("node:fs");
+            process.kill(Number.parseInt(readFileSync("/proc/1/task/1/children", "utf8"), 10), "SIGSTOP");
+          '
+          state=""
+          for _ in $(seq 1 180); do
+            state="$(docker inspect --format '{{.RestartCount}} {{.State.Health.Status}}' "$container")"
+            if [ "$state" = "1 healthy" ]; then break; fi
+            sleep 1
+          done
+          echo "restarts and health: $state"
+          test "$state" = "1 healthy"
+
+      # The rules file the starter carries, read by Prometheus's own checker, and each rule fired and
+      # kept quiet on made-up series. prom/prometheus:v3.8.0, pinned by its index digest.
+      - name: The starter's alert rules pass promtool, and fire when they should
+        working-directory: .
+        run: |
+          docker run --rm --entrypoint promtool --volume "$PWD:/repo:ro" --workdir /repo/test/alerts \
+            prom/prometheus@sha256:d936808bdea528155c0154a922cd42fd75716b8bb7ba302641350f9f3eaeba09 test rules pathways-alerts.test.yml
 
       # The engine logs ids, counts and events, never message content.
       - name: Show the services' state and logs

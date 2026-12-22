@@ -15,8 +15,16 @@
 #
 # .env holds secrets: .gitignore keeps it out of git. Compose reads it for the ${...} values below,
 # and hands every variable in it to the engine, so a channel's { env: NAME } settings go there too.
-# Nothing is published to the host: the channel reads files, and the database is reached only on
-# this project's own network.
+# Only the health endpoint is published, to this machine alone (127.0.0.1): the channel reads files,
+# and the database is reached only on this project's own network.
+
+# Every service's log is kept in at most five files of 10 MB, the oldest deleted first. Docker sets
+# no limit of its own, so a log without one grows until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
 
 services:
   postgres:
@@ -34,6 +42,7 @@ services:
       timeout: 5s
       retries: 30
     restart: unless-stopped
+    logging: *logging
 
   # The engine runs as uid 65532, and a new volume belongs to root: this gives the message folders'
   # volume to that user alone (mode 700), then exits. It reuses the PostgreSQL image, which has sh,
@@ -46,6 +55,7 @@ services:
     volumes:
       - pathways-data:/data
     restart: "no"
+    logging: *logging
 
   pathways:
     # A version tag of ghcr.io/cosyte/pathways, from .env. Pin it by digest for production, as
@@ -62,31 +72,36 @@ services:
       # The PostgreSQL service above, unless .env names another server.
       PATHWAYS_DATABASE_URL: ${PATHWAYS_DATABASE_URL:-postgres://pathways:${POSTGRES_PASSWORD}@postgres:5432/pathways}
       PATHWAYS_KEY: ${PATHWAYS_KEY:?set PATHWAYS_KEY in .env, from openssl rand -base64 32}
+      PATHWAYS_HEALTH_TOKEN: ${PATHWAYS_HEALTH_TOKEN:?set PATHWAYS_HEALTH_TOKEN in .env, from openssl rand -hex 24}
     configs:
       - source: pathways-yaml
         target: /project/pathways.yaml
+      - source: health-check
+        target: /project/health-check.mjs
+    # The health endpoint and its /metrics, behind PATHWAYS_HEALTH_TOKEN, for this machine alone.
+    ports:
+      - "127.0.0.1:9090:9090"
     volumes:
       # The channels, read-only: the engine reads them and never writes there.
       - ./channels:/project/channels:ro
       # The folders the channel reads from and writes to (data/adt-to-lab/in and out).
       - pathways-data:/project/data
-    # Ready once every channel has started; `docker compose up --wait` waits for it.
+    # Ready once every channel has started; `docker compose up --wait` waits for it. Compose never
+    # restarts a container for being unhealthy, so the check itself ends an engine that is stuck, and
+    # `restart` below starts it again. `timeout` leaves the check the time it needs for that.
     healthcheck:
-      test:
-        [
-          "CMD",
-          "/nodejs/bin/node",
-          "/app/dist/bin/pathways.mjs",
-          "probe",
-          "--ready",
-          "-C",
-          "/project",
-        ]
+      test: ["CMD", "/nodejs/bin/node", "/project/health-check.mjs"]
       interval: 5s
-      timeout: 10s
+      timeout: 2m
       start_period: 30s
       retries: 6
+    # A small init process as process 1, so the health check can end the engine: nothing inside a
+    # container can force its process 1 to end.
+    init: true
     restart: unless-stopped
+    # Longer than drain.timeout (30 seconds by default), which a stopping engine may take.
+    stop_grace_period: 40s
+    logging: *logging
 
 configs:
   pathways-yaml:
@@ -107,6 +122,50 @@ configs:
       probes:
         port: 9091
         plaintext: true
+      # The health endpoint and /metrics, behind the token in PATHWAYS_HEALTH_TOKEN. It listens on
+      # every address of the container, and `ports` above publishes it to this machine alone, which
+      # is why it is plaintext. Use tls: { cert, key } before anything else can reach it.
+      health:
+        port: 9090
+        host: 0.0.0.0
+        plaintext: true
+  health-check:
+    content: |
+      // Exits 0 while the engine is ready, as `pathways probe --ready` does. An engine that is stuck
+      // (/livez says "stalled", or gives no answer for 10 seconds, three times in a row) is ended:
+      // SIGTERM first, so it can finish what it holds, and SIGKILL 45 seconds later. Stored messages
+      // are safe: the next start carries on with them.
+      import { readFileSync } from "node:fs";
+      import { setTimeout as sleep } from "node:timers/promises";
+
+      const ask = async (path) => {
+        try {
+          const signal = AbortSignal.timeout(10_000);
+          const answer = await fetch("http://127.0.0.1:9091" + path, { signal });
+          return (await answer.text()).trim();
+        } catch (error) {
+          return error.name === "TimeoutError" ? "no-answer" : "not-listening";
+        }
+      };
+
+      let live = "";
+      for (let tries = 0; tries < 3; tries += 1) {
+        if (tries > 0) await sleep(5_000);
+        live = await ask("/livez");
+        if (live !== "stalled" && live !== "no-answer") break;
+      }
+      if (live === "stalled" || live === "no-answer") {
+        console.log("the engine is stuck (" + live + "): ending it");
+        // Process 1 is the init process, and the engine its only child.
+        const engine = Number.parseInt(readFileSync("/proc/1/task/1/children", "utf8"), 10);
+        if (!(engine > 1)) throw new Error("the engine's process was not found");
+        process.kill(engine, "SIGTERM");
+        await sleep(45_000);
+        process.kill(engine, "SIGKILL");
+      }
+      const ready = await ask("/readyz");
+      console.log(ready);
+      process.exit(ready === "ready" ? 0 : 1);
 
 volumes:
   postgres-data:

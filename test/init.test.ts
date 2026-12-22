@@ -1,8 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { chmod, copyFile, mkdir, readdir, readFile, stat, utimes } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 import { EXIT, run } from "../src/cli.js";
 import { loadProject } from "../src/config/load.js";
@@ -66,8 +68,10 @@ const STARTER_FILES = [
   "channels/adt-to-lab/tests/a08.hl7",
   "channels/adt-to-lab/transform.ts",
   "compose.yaml",
+  "monitoring/pathways-alerts.yml",
   "package.json",
   "pathways.yaml",
+  "scripts/health-token.ts",
 ];
 
 const CHANNEL = "channels/adt-to-lab";
@@ -310,6 +314,39 @@ describe("pathways init", () => {
     const yaml = await readFile(join(first, "pathways.yaml"), "utf8");
     expect(yaml).toContain("Production keys come from a secret store");
     expect(yaml).not.toContain(keyText.trim());
+  });
+
+  // The health endpoint needs a token, and `npm start` runs this script first, so a new project starts
+  // with one of its own and keeps it. The engine reads the file only when it serves the endpoint.
+  it("serves the health endpoint on this machine only, behind a token npm start writes once", async () => {
+    const target = await makeProject({});
+    await initProject(target);
+    const { health } = await loadProject(target);
+    expect(health).toMatchObject({ host: "127.0.0.1", port: 9090 });
+    const yaml = parse(await readFile(join(target, "pathways.yaml"), "utf8")) as {
+      readonly health: { readonly auth: { readonly bearer: { readonly file: string } } };
+    };
+    const tokenFile = join(target, yaml.health.auth.bearer.file);
+    const { scripts } = JSON.parse(await readFile(join(target, "package.json"), "utf8")) as {
+      readonly scripts: Record<string, string>;
+    };
+    expect(scripts["prestart"]).toBe("node scripts/health-token.ts");
+    const prestart = (): string =>
+      execFileSync(process.execPath, ["scripts/health-token.ts"], {
+        cwd: target,
+        encoding: "utf8",
+      });
+    const first = prestart();
+    const token = await readFile(tokenFile, "utf8");
+    expect(token).toMatch(/^[0-9a-f]{48}\n$/);
+    expect(first).not.toContain(token.trim());
+    if (!windows) expect((await stat(tokenFile)).mode & 0o777).toBe(0o600);
+    expect(prestart()).toBe("");
+    expect(await readFile(tokenFile, "utf8")).toBe(token);
+    expect(
+      await runCli(["secrets", "check", "-C", target]),
+      "the engine takes the token",
+    ).toMatchObject({ code: EXIT.ok });
   });
 
   it("refuses a folder that is not empty, changes nothing, and does not repeat the path", async () => {

@@ -12,8 +12,8 @@ The repository's
 runs the engine from the published image beside a PostgreSQL server that stores its messages. It
 holds:
 
-- `compose.yaml`: the two services, each with a health check, and a named volume for each of the
-  database and the message folders.
+- `compose.yaml`: the two services, each with a health check and a limit on its log's size, and a
+  named volume for each of the database and the message folders.
 - `.env.example`: the variables the example's `compose.yaml` uses and the ones Pathways reads by a
   fixed name, each with a comment and no real secret.
 - `channels/adt-to-lab/`: the starter's channel, which reads HL7 v2 files from
@@ -32,7 +32,7 @@ cd examples/docker-compose
 cp .env.example .env
 ```
 
-Then give the three variables at the top a value:
+Then give the four variables at the top a value:
 
 - `PATHWAYS_VERSION`, the release to run: a version tag of `ghcr.io/cosyte/pathways`. In a project
   from `pathways init` it is already the version that wrote the project. For production, pin the
@@ -42,8 +42,9 @@ Then give the three variables at the top a value:
 - `POSTGRES_PASSWORD`, the database password, in letters and digits: `openssl rand -hex 24`.
 - `PATHWAYS_KEY`, the master key that wraps each stored message's data key: `openssl rand -base64 32`.
   Keep a copy in your secret store; without it the stored messages cannot be read.
+- `PATHWAYS_HEALTH_TOKEN`, the token a monitor sends to the health endpoint: `openssl rand -hex 24`.
 
-Compose refuses to start while any of the three is empty, and names it. The other variables in the
+Compose refuses to start while any of the four is empty, and names it. The other variables in the
 file are the ones Pathways reads by a fixed name, commented out. Compose hands every variable in
 `.env` to the engine, so a channel's `{ env: NAME }` settings go there too.
 
@@ -69,8 +70,9 @@ docker compose up --detach --wait
 
 Compose starts PostgreSQL, waits for its health check, gives the message folders' volume to the
 engine's user (uid 65532) alone, with mode 700, and starts the engine. `--wait` returns once the engine's own health
-check passes: it runs `pathways probe --ready` inside the container, which asks the probe listener
-for `/readyz`.
+check passes: a small script in `compose.yaml` that asks the probe listener for `/readyz`, as
+`pathways probe --ready` does. The same script ends an engine that is stuck, so that Docker starts it
+again: see [Restart a stuck engine](./watch-the-engine.md#docker-compose).
 
 Under Compose the engine reads the `pathways.yaml` inside `compose.yaml` (its `configs` block), not
 one beside it. It is this:
@@ -88,12 +90,24 @@ encryption:
 probes:
   port: 9091
   plaintext: true
+health:
+  port: 9090
+  host: 0.0.0.0
+  plaintext: true
 ```
 
 The database is reached only on the project's own Compose network, which is why the connection is
 `plaintext`; for a server elsewhere, use `tls: {}` and set `PATHWAYS_DATABASE_URL` in `.env`. In a
 project from `pathways init`, the project's own `pathways.yaml` (SQLite and the development key)
 stays for running on your machine, so put a setting the engine needs under Compose in both.
+
+The health endpoint, with the [metrics](./collect-metrics.md), is published to this machine alone:
+
+```bash
+curl -H "Authorization: Bearer $(sed -n 's/^PATHWAYS_HEALTH_TOKEN=//p' .env)" http://127.0.0.1:9090/metrics
+```
+
+For a monitor on another machine, give the endpoint `tls` before you publish it further.
 
 ## 3. Send a synthetic message through
 
@@ -131,7 +145,8 @@ Add `--volumes` to delete the stored messages and the message folders too.
 
 The repository's `compose` workflow runs these steps on every pull request: it builds the image,
 fills in `.env` with throwaway secrets, starts the example, sends the synthetic A01 through, and
-checks that the engine stored it as delivered and that the output equals the expected file.
+checks that the engine stored it as delivered and that the output equals the expected file. It then
+freezes the engine and checks that the health check ends it and Docker starts it again.
 
 ## Related
 

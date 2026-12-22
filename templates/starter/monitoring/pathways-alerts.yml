@@ -1,0 +1,55 @@
+# Alert rules for Prometheus, on the metrics the health endpoint serves at /metrics. Name this file
+# under rule_files in prometheus.yml, and give the scrape job the name the first rule reads:
+#
+#   rule_files: [pathways-alerts.yml]
+#   scrape_configs:
+#     - job_name: pathways
+#       metrics_path: /metrics
+#       authorization: { type: Bearer, credentials_file: /etc/prometheus/pathways-health-token }
+#       static_configs: [{ targets: ["127.0.0.1:9090"] }]
+#
+# What each alert means and what to do: https://docs.cosyte.com/pathways/watch-the-engine
+#
+# The labels name a channel and a destination, never a message or a patient.
+groups:
+  - name: pathways
+    rules:
+      - alert: PathwaysDown
+        expr: up{job="pathways"} == 0
+        for: 2m
+        annotations:
+          summary: "{{ $labels.instance }} does not answer Prometheus."
+      - alert: PathwaysNoActiveEngine
+        expr: absent(pathways_store_up)
+        for: 2m
+        annotations:
+          summary: No engine is running the channels.
+      - alert: PathwaysStoreDown
+        expr: pathways_store_up == 0
+        for: 1m
+        annotations:
+          summary: "{{ $labels.instance }} gets no answer from its database."
+      - alert: PathwaysSourceDown
+        expr: pathways_source_up == 0
+        for: 2m
+        annotations:
+          summary: "Channel {{ $labels.channel }} cannot receive messages."
+      - alert: PathwaysQueueStuck
+        expr: max by (channel, destination) (pathways_oldest_pending_age_seconds) > 600
+        for: 5m
+        annotations:
+          summary: "Channel {{ $labels.channel }}, destination {{ $labels.destination }}: a message has waited over 10 minutes."
+      - alert: PathwaysRetrying
+        expr: max by (channel, destination) (pathways_deliveries_retrying) > 0
+        for: 15m
+        annotations:
+          summary: "Channel {{ $labels.channel }}, destination {{ $labels.destination }}: deliveries keep failing and are retried."
+      - alert: PathwaysDeliveriesFailing
+        expr: sum by (channel, destination) (increase(pathways_deliveries_total{outcome=~"rejected|exhausted"}[15m])) > 0
+        annotations:
+          summary: "Channel {{ $labels.channel }}, destination {{ $labels.destination }}: deliveries failed for good."
+      - alert: PathwaysFailuresWaiting
+        expr: max by (channel) (pathways_messages_failed) > 0 or max by (channel) (pathways_deliveries_failed) > 0
+        for: 5m
+        annotations:
+          summary: "Channel {{ $labels.channel }} holds failed messages or deliveries that wait for an operator."

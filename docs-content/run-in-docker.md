@@ -69,12 +69,26 @@ probes:
 
 What happens on `unhealthy` depends on what reads it. Under plain `docker run` the container keeps
 running, and Docker only reports it. Docker Swarm replaces a task that turns `unhealthy`, so with
-the block a `stalled` engine is restarted. Compose does not restart on it, but `depends_on` with
+the block a `stalled` engine is restarted. Compose does not restart on it, so the health check in the
+starter's `compose.yaml` ends a stuck engine itself (see
+[Restart a stuck engine](./watch-the-engine.md#restart-a-stuck-engine)), but `depends_on` with
 `condition: service_healthy` holds back the services that depend on Pathways until it is `healthy`.
 A project without the block turns `healthy` under all three. To leave the check out, run with `--no-healthcheck`. For a probe from outside the
 container (a load balancer, an orchestrator), set `host: 0.0.0.0` and publish the port
 (`--publish 9091:9091`). See
 [probe liveness and readiness](./check-status-and-health.md#probe-liveness-and-readiness).
+
+## Limit the log
+
+Docker keeps a container's whole log unless told otherwise, and it can fill the disk. Give
+`docker run` a limit, or set the same options for every container in Docker's `daemon.json`:
+
+```bash
+docker run --rm --log-driver json-file --log-opt max-size=10m --log-opt max-file=5 \
+  --volume "$PWD:/project" pathways
+```
+
+The oldest lines are deleted first, so send the log to a collector if you must keep it longer.
 
 ## Files and permissions
 
@@ -85,8 +99,12 @@ run as your own user:
 ```bash
 mkdir my-project
 docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD/my-project:/project" pathways init /project
+docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD/my-project:/project" \
+  --entrypoint /nodejs/bin/node pathways scripts/health-token.ts
 docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD/my-project:/project" pathways start
 ```
+
+The second command writes the health endpoint's token, which `npm start` does outside a container.
 
 ## Secrets and a database server
 
@@ -138,5 +156,6 @@ docker run --rm -it --entrypoint /busybox/sh --volume "$PWD:/project" pathways:d
 - [Run Pathways with Docker Compose](./run-with-docker-compose.md): the image beside PostgreSQL, with
   a synthetic message sent through.
 - [Store messages in a database server](./store-messages-in-a-database.md).
+- [Watch the engine](./watch-the-engine.md): the alerts, and how a stuck engine is restarted.
 - [Check status and health](./check-status-and-health.md): the health endpoint, for a monitor, and
   the probe listener, for a load balancer or an orchestrator.

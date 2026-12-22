@@ -13,11 +13,15 @@
  *   channel is the starter's.
  * - The Compose file starts the published image beside PostgreSQL, pinned as the image workflow pins
  *   it, each with a health check, with named volumes, and with a configuration the schema accepts.
+ *   Every service's log has a size limit, and the engine's health check ends an engine that is stuck.
  *
  * .github/workflows/compose.yml brings the example up and sends a synthetic message through it.
  */
 
+import { spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join, relative, sep } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -98,6 +102,9 @@ interface Compose {
       readonly ports?: readonly string[];
       readonly entrypoint?: readonly string[];
       readonly network_mode?: string;
+      readonly init?: boolean;
+      readonly restart?: string;
+      readonly logging?: { readonly driver: string; readonly options: Record<string, string> };
     }
   >;
   readonly volumes: Record<string, unknown>;
@@ -182,18 +189,15 @@ describe("the Docker Compose example", () => {
     expect(services["pathways"]?.healthcheck?.test).toEqual([
       "CMD",
       "/nodejs/bin/node",
-      "/app/dist/bin/pathways.mjs",
-      "probe",
-      "--ready",
-      "-C",
-      "/project",
+      "/project/health-check.mjs",
     ]);
     expect(services["pathways"]?.depends_on?.["postgres"]).toEqual({
       condition: "service_healthy",
     });
     expect(services["pathways"]?.env_file).toBe(".env");
-    // Nothing is published: the channel reads files, and the database stays on Compose's network.
-    expect(services["pathways"]?.ports).toBeUndefined();
+    // Only the health endpoint is published, to this machine alone: the channel reads files, and the
+    // database stays on Compose's network.
+    expect(services["pathways"]?.ports).toEqual(["127.0.0.1:9090:9090"]);
     expect(services["postgres"]?.ports).toBeUndefined();
   });
 
@@ -217,11 +221,60 @@ describe("the Docker Compose example", () => {
     const { services, configs } = compose();
     expect(services["pathways"]?.configs).toEqual([
       { source: "pathways-yaml", target: "/project/pathways.yaml" },
+      { source: "health-check", target: "/project/health-check.mjs" },
     ]);
     const yaml = parse(configs["pathways-yaml"]?.content ?? "") as Record<string, unknown>;
     expect(projectSchema.safeParse(yaml).success).toBe(true);
     expect(Object.keys(yaml["storage"] as object)).toEqual(["postgres"]);
     expect(yaml["probes"]).toEqual({ port: 9091, plaintext: true });
+    // No auth and no metrics key: the token comes from PATHWAYS_HEALTH_TOKEN, and /metrics is on.
+    expect(yaml["health"]).toEqual({ port: 9090, host: "0.0.0.0", plaintext: true });
+  });
+
+  it("limits the size of every service's log", () => {
+    for (const [name, service] of Object.entries(compose().services)) {
+      expect(service.logging, name).toEqual({
+        driver: "json-file",
+        options: { "max-size": "10m", "max-file": "5" },
+      });
+    }
+  });
+
+  // .github/workflows/compose.yml freezes a real engine and watches it be ended and started again.
+  it("runs the engine under an init process, so its health check can end it and Docker restart it", () => {
+    const engine = compose().services["pathways"];
+    expect(engine?.init).toBe(true);
+    expect(engine?.restart).toBe("unless-stopped");
+  });
+
+  it("has a health check that passes only on ready, and leaves an engine that is live alone", async () => {
+    const script = compose().configs["health-check"]?.content ?? "";
+    const answers = { "/livez": "live", "/readyz": "ready" };
+    const server = createServer((request, response) => {
+      response.end(`${answers[request.url as keyof typeof answers]}\n`);
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+    const check = (): Promise<{ code: number | null; out: string }> => {
+      const child = spawn(process.execPath, [
+        "--input-type=module",
+        "--eval",
+        script.replace("127.0.0.1:9091", `127.0.0.1:${port}`),
+      ]);
+      let out = "";
+      child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString("utf8")));
+      return new Promise((done) => child.once("close", (code) => done({ code, out })));
+    };
+    try {
+      expect(await check()).toEqual({ code: 0, out: "ready\n" });
+      // A source or the database is down: unhealthy, and nothing is ended, since a restart would
+      // not bring either back.
+      answers["/readyz"] = "unavailable";
+      expect(await check()).toEqual({ code: 1, out: "unavailable\n" });
+    } finally {
+      await new Promise((done) => server.close(done));
+    }
+    expect(await check()).toEqual({ code: 1, out: "not-listening\n" });
   });
 
   it("runs the starter's channel, file for file", () => {

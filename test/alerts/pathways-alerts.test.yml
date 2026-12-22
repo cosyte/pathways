@@ -1,0 +1,114 @@
+# Prometheus's own unit tests for the starter's alert rules, on made-up series. Run by
+# .github/workflows/compose.yml: promtool test rules pathways-alerts.test.yml, in this folder.
+# test/alert-rules.test.ts holds the rules' metric names, labels and outcomes to the code.
+rule_files:
+  - ../../templates/starter/monitoring/pathways-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  # Healthy, with a retry that clears and a failure count that stands still: nothing fires.
+  - interval: 1m
+    input_series:
+      - { series: 'up{job="pathways", instance="a"}', values: "1x30" }
+      - { series: 'pathways_store_up{instance="a"}', values: "1x30" }
+      - { series: 'pathways_source_up{instance="a", channel="adt"}', values: "1x30" }
+      - {
+          series: 'pathways_oldest_pending_age_seconds{instance="a", channel="adt", destination="lab"}',
+          values: "0 30 60 0x27",
+        }
+      - {
+          series: 'pathways_deliveries_retrying{instance="a", channel="adt", destination="lab"}',
+          values: "0 1 1 0x27",
+        }
+      - {
+          series: 'pathways_deliveries_total{instance="a", channel="adt", destination="lab", outcome="rejected"}',
+          values: "0x30",
+        }
+      - { series: 'pathways_messages_failed{instance="a", channel="adt"}', values: "0x30" }
+      - {
+          series: 'pathways_deliveries_failed{instance="a", channel="adt", destination="lab"}',
+          values: "0x30",
+        }
+    alert_rule_test:
+      - { eval_time: 20m, alertname: PathwaysDown }
+      - { eval_time: 20m, alertname: PathwaysNoActiveEngine }
+      - { eval_time: 20m, alertname: PathwaysStoreDown }
+      - { eval_time: 20m, alertname: PathwaysSourceDown }
+      - { eval_time: 20m, alertname: PathwaysQueueStuck }
+      - { eval_time: 20m, alertname: PathwaysRetrying }
+      - { eval_time: 20m, alertname: PathwaysDeliveriesFailing }
+      - { eval_time: 20m, alertname: PathwaysFailuresWaiting }
+
+  # The engine is dead: Prometheus gets no answer, and no other engine serves the gauges.
+  - interval: 1m
+    input_series:
+      - { series: 'up{job="pathways", instance="a"}', values: "0x30" }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: PathwaysDown
+        exp_alerts:
+          - exp_labels: { job: pathways, instance: a }
+            exp_annotations: { summary: a does not answer Prometheus. }
+      - eval_time: 20m
+        alertname: PathwaysNoActiveEngine
+        exp_alerts:
+          - exp_annotations: { summary: No engine is running the channels. }
+
+  # Everything behind a running engine is broken.
+  - interval: 1m
+    input_series:
+      - { series: 'up{job="pathways", instance="a"}', values: "1x30" }
+      - { series: 'pathways_store_up{instance="a"}', values: "0x30" }
+      - { series: 'pathways_source_up{instance="a", channel="adt"}', values: "0x30" }
+      - {
+          series: 'pathways_oldest_pending_age_seconds{instance="a", channel="adt", destination="lab"}',
+          values: "0+60x30",
+        }
+      - {
+          series: 'pathways_deliveries_retrying{instance="a", channel="adt", destination="lab"}',
+          values: "1x30",
+        }
+      - {
+          series: 'pathways_deliveries_total{instance="a", channel="adt", destination="lab", outcome="exhausted"}',
+          values: "0x15 1x15",
+        }
+      - {
+          series: 'pathways_deliveries_failed{instance="a", channel="adt", destination="lab"}',
+          values: "0x15 1x15",
+        }
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: PathwaysStoreDown
+        exp_alerts:
+          - exp_labels: { instance: a }
+            exp_annotations: { summary: a gets no answer from its database. }
+      - eval_time: 25m
+        alertname: PathwaysSourceDown
+        exp_alerts:
+          - exp_labels: { instance: a, channel: adt }
+            exp_annotations: { summary: Channel adt cannot receive messages. }
+      - eval_time: 25m
+        alertname: PathwaysQueueStuck
+        exp_alerts:
+          - exp_labels: { channel: adt, destination: lab }
+            exp_annotations:
+              summary: "Channel adt, destination lab: a message has waited over 10 minutes."
+      - eval_time: 25m
+        alertname: PathwaysRetrying
+        exp_alerts:
+          - exp_labels: { channel: adt, destination: lab }
+            exp_annotations:
+              summary: "Channel adt, destination lab: deliveries keep failing and are retried."
+      - eval_time: 25m
+        alertname: PathwaysDeliveriesFailing
+        exp_alerts:
+          - exp_labels: { channel: adt, destination: lab }
+            exp_annotations:
+              summary: "Channel adt, destination lab: deliveries failed for good."
+      - eval_time: 25m
+        alertname: PathwaysFailuresWaiting
+        exp_alerts:
+          - exp_labels: { channel: adt }
+            exp_annotations:
+              summary: Channel adt holds failed messages or deliveries that wait for an operator.

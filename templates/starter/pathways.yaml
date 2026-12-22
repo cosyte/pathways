@@ -47,3 +47,17 @@ defaults:
   # is deleted. Failed messages are kept until they are replayed or cleared. "pathways retention
   # --dry-run" says what would go.
   retention: 30d
+
+# The health endpoint, while `pathways start` runs: each channel's state and counts as JSON, and the
+# metrics at /metrics, which monitoring/pathways-alerts.yml alerts on. It listens on this machine
+# only (127.0.0.1), which is why it is plaintext; set tls: { cert: path, key: path } before you give
+# it another host.
+#
+# Whoever asks must send the bearer token. `npm start` writes one for this machine to the file below,
+# once; .gitignore keeps it out of git. In production, name an environment variable your secret store
+# fills in place of the file: auth: { bearer: { env: PATHWAYS_HEALTH_TOKEN } }.
+health:
+  port: 9090
+  plaintext: true
+  auth:
+    bearer: { file: .pathways/health-token }

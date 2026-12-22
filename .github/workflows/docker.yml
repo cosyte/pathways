@@ -174,6 +174,9 @@ jobs:
           cp "$project/channels/adt-to-lab/tests/a01.hl7" "$inbox/next.hl7"
           touch -d '1 minute ago' "$inbox/next.hl7"
           sudo chown -R 65532:65532 "$project"
+          # The starter's health endpoint reads its token from a file npm start writes; there is no
+          # npm in the image, so its script is run with the image's own Node.
+          docker run --rm --entrypoint /nodejs/bin/node --volume "$project:/project" "$IMAGE" scripts/health-token.ts
           docker run --detach --name pathways-ci --health-interval 1s \
             --volume "$project:/project" "$IMAGE"
           for _ in $(seq 1 30); do

@@ -5,6 +5,8 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "health-token": "node scripts/health-token.ts",
+    "prestart": "node scripts/health-token.ts",
     "start": "pathways start",
     "test": "pathways test"
   },
