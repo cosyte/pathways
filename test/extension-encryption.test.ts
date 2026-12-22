@@ -7,7 +7,7 @@ import { EXIT, run } from "../src/cli.js";
 import { loadProject, type ConfigError } from "../src/config/load.js";
 import { generateKey } from "../src/encryption/keys.js";
 import { Store } from "../src/storage/store.js";
-import { freshBench, MEMORY_STORE_FILE, RECORD_HOOK } from "./extension-helpers.js";
+import { freshBench, MEMORY_STORE_FILE, RECORD_HOOK } from "./_helpers/extension-helpers.js";
 import {
   ADT_A01,
   captureLogger,
@@ -16,8 +16,8 @@ import {
   LAB_TRANSFORM,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
-import { opened } from "./memory-store.js";
+} from "./_helpers/helpers.js";
+import { opened } from "./_helpers/memory-store.js";
 
 afterEach(cleanUp);
 

@@ -27,7 +27,7 @@ export interface ReceivedPiece {
  * @example
  * ```ts
  * await sink.receive(body, { duplicateKey: `${sender}|${controlId}` });
- * await sink.receive(body, { failure: "inbound: NO_MSH_SEGMENT" });
+ * await sink.receive(body, { failure: "inbound: HL7_NO_MSH_SEGMENT" });
  * await sink.receive(body, { idempotencyKey: `queue|${deliveryTag}` });
  * await sink.receive(body, { idempotencyKey: `queue|${deliveryTag}`, resumed: true });
  * await sink.receive(body, { source: { queue: "inbound", deliveryTag } });

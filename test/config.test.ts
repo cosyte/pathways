@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { ConfigError, loadProject } from "../src/config/load.js";
 import { DEFAULT_SETTINGS, MAX_REGEX_LENGTH } from "../src/config/schema.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

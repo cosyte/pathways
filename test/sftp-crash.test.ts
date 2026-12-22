@@ -5,7 +5,7 @@
 // it with SIGKILL. After a restart each file is stored once and delivered once to each
 // destination, none is left on the server, and a clean restart after that sends nothing again.
 //
-// It runs where PATHWAYS_TEST_SSHD names the sshd binary (test/sshd.ts), as
+// It runs where PATHWAYS_TEST_SSHD names the sshd binary (test/_helpers/sshd.ts), as
 // .github/workflows/sftp.yml sets it, on SQLite: the crash tests in test/fault-points.test.ts run
 // the same steps on a local folder, and on each database server.
 import { spawn } from "node:child_process";
@@ -23,9 +23,9 @@ import {
   type FaultPoint,
 } from "../src/fault-points.js";
 import { Store } from "../src/storage/store.js";
-import { leaseLapsed } from "./databases.js";
-import { cleanUp, dropFile, makeProject } from "./helpers.js";
-import { SSHD, type Sshd, startSshd, stopAllSshd } from "./sshd.js";
+import { leaseLapsed } from "./_helpers/databases.js";
+import { cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
+import { SSHD, type Sshd, startSshd, stopAllSshd } from "./_helpers/sshd.js";
 
 const BIN = join(import.meta.dirname, "../src/bin/pathways.ts");
 

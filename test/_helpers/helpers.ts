@@ -143,11 +143,10 @@ export const CCDA_DOCUMENT = `<?xml version="1.0" encoding="UTF-8"?>
 
 /** A transform that routes A01s to the lab and filters everything else out. */
 export const LAB_TRANSFORM = `
-interface Msg { is(type: string): boolean; setField(path: string, value: string): void }
+interface Msg { is(type: string): boolean; withField(path: string, value: string): Msg }
 export default (msg: Msg): Msg | null => {
   if (!msg.is("ADT^A01")) return null;
-  msg.setField("MSH.5", "LAB2");
-  return msg;
+  return msg.withField("MSH.5", "LAB2");
 };
 `;
 

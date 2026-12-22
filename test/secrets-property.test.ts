@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import fc from "fast-check";
+import { assertProperty } from "@cosyte/test-utils";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { ConfigError, loadProject } from "../src/config/load.js";
@@ -11,9 +12,9 @@ import { fakeSecretProvider } from "../src/index.js";
 import { resolveSecrets, Secrets } from "../src/secrets/resolve.js";
 import { dialectFor } from "../src/storage/dialects.js";
 import { configuredName } from "../src/env.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
-import { serverStorage } from "./databases.js";
-import { built } from "./secret-vault.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
+import { serverStorage } from "./_helpers/databases.js";
+import { built } from "./_helpers/secret-vault.js";
 
 /**
  * No secret's value reaches a thrown error or a log line, whatever it holds: a property test over
@@ -47,7 +48,8 @@ const ref: SecretSource = { env: configuredName("SYNTH_SECRET") };
 
 describe("no secret value in any error", () => {
   it("from a header that cannot carry it", () => {
-    fc.assert(
+    assertProperty(
+      "from a header that cannot carry it",
       fc.property(value, (text) => {
         const secret = `${text}\n`;
         const error = thrown(() =>
@@ -56,6 +58,7 @@ describe("no secret value in any error", () => {
         expect(error).toBeInstanceOf(ConfigError);
         expect(shown(error)).not.toContain(text);
       }),
+      {},
     );
   });
 
@@ -67,12 +70,14 @@ describe("no secret value in any error", () => {
       plaintext: true,
       auth: { kind: "bearer", env: configuredName("SYNTH_SECRET") },
     };
-    fc.assert(
+    assertProperty(
+      "from a token that is too weak, or not a token",
       fc.property(value, (text) => {
         const error = thrown(() => listenerSecurity(listener, env(text), "f: s"));
         expect(error).toBeInstanceOf(ConfigError);
         expect(shown(error)).not.toContain(text);
       }),
+      {},
     );
   });
 
@@ -91,7 +96,8 @@ describe("no secret value in any error", () => {
   });
 
   it("from a master key that is not 32 bytes in base64", () => {
-    fc.assert(
+    assertProperty(
+      "from a master key that is not 32 bytes in base64",
       fc.property(value, (text) => {
         const error = thrown(() =>
           readMasterKeys(
@@ -106,11 +112,13 @@ describe("no secret value in any error", () => {
         expect(error).toBeInstanceOf(ConfigError);
         expect(shown(error)).not.toContain(text);
       }),
+      {},
     );
   });
 
   it("from a field asked of a value that is no JSON object, or lacks it", () => {
-    fc.assert(
+    assertProperty(
+      "from a field asked of a value that is no JSON object, or lacks it",
       fc.property(value, fc.boolean(), (text, asObject) => {
         const secret = asObject ? JSON.stringify({ other: text }) : text;
         const error = thrown(() =>
@@ -124,6 +132,7 @@ describe("no secret value in any error", () => {
         expect(error).toBeInstanceOf(ConfigError);
         expect(shown(error)).not.toContain(text);
       }),
+      {},
     );
   });
 });
@@ -131,7 +140,7 @@ describe("no secret value in any error", () => {
 describe("no secret value in any error or log line from a provider", () => {
   let project: ProjectConfig;
   beforeAll(async () => {
-    const vault = fileURLToPath(new URL("./secret-vault.ts", import.meta.url));
+    const vault = fileURLToPath(new URL("./_helpers/secret-vault.ts", import.meta.url));
     const root = await makeProject({
       "pathways.yaml": [
         "encryption:",

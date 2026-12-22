@@ -33,7 +33,7 @@ import type {
   StoreFactory,
   StoreReceiveOptions,
   TransformOutputs,
-} from "../src/index.js";
+} from "../../src/index.js";
 
 /** The status a message takes from what its transform gave, as the store works it out. */
 function statusOf(outputs: TransformOutputs): MessageStatus {

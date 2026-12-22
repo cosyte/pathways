@@ -31,8 +31,15 @@ import {
   LAB_TRANSFORM,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
-import { ackText, controlIdOf, exchange, msaOf, startPeer, type Peer } from "./mllp-helpers.js";
+} from "./_helpers/helpers.js";
+import {
+  ackText,
+  controlIdOf,
+  exchange,
+  msaOf,
+  startPeer,
+  type Peer,
+} from "./_helpers/mllp-helpers.js";
 import {
   onPickedPorts,
   receiver,
@@ -40,7 +47,7 @@ import {
   sourceListening,
   status,
   type Receiver,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];
@@ -265,7 +272,7 @@ describe("a channel that stores nothing", () => {
     const dropped = await sink.receive(text("drop"));
     expect(dropped).toBeGreaterThan(id);
     expect(
-      await sink.receive(text("unread"), { failure: "inbound: NO_MSH_SEGMENT" }),
+      await sink.receive(text("unread"), { failure: "inbound: HL7_NO_MSH_SEGMENT" }),
     ).toBeGreaterThan(dropped);
 
     // Nothing of any message is stored.

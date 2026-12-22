@@ -56,7 +56,7 @@ const SECTION = [
 const LATEST = [
   "## What the latest release ships",
   "",
-  "What follows is in 0.0.3, the version on npm:",
+  "What follows is in the latest release, the one on npm:",
   "",
   "- **Old.** A synthetic thing an earlier release shipped.",
   "",
@@ -64,26 +64,23 @@ const LATEST = [
   "",
 ].join("\n");
 
-const STATUS = "## Status\n\nEarly, and released: 0.0.3 is on npm.\n";
+const STATUS = "## Status\n\n**The `0.0` line.** Early, and released on npm.\n";
 
-/** A version named as the one on npm, as the release-status test reads it. */
-const ON_NPM = /\b\d+\.\d+\.\d+(?=,\s+the\s+version\s+on\s+npm\b|\s+is\s+on\s+npm\b)/g;
+/** The release line the README names, as the release-status test reads it. */
+const LINE = /\*\*The `(\d+\.\d+)`\s+line\.\*\*/g;
 
 const README = `# Synthetic\n\n${CONTENTS}\n---\n\n${LATEST}${SECTION}${STATUS}`;
 
-/** The README with the latest-release list holding `moved` and every on-npm line naming 0.0.4. */
+/** The README with the latest-release list holding `moved`; 0.0.4 is still on the 0.0 line. */
 function released(text: string, moved: readonly string[]): string {
-  return text
-    .replace(
-      "- **Old.** A synthetic thing an earlier release shipped.\n",
-      ["- **Old.** A synthetic thing an earlier release shipped.", ...moved, ""].join("\n"),
-    )
-    .replace("in 0.0.3, the version on npm", "in 0.0.4, the version on npm")
-    .replace("0.0.3 is on npm", "0.0.4 is on npm");
+  return text.replace(
+    "- **Old.** A synthetic thing an earlier release shipped.\n",
+    ["- **Old.** A synthetic thing an earlier release shipped.", ...moved, ""].join("\n"),
+  );
 }
 
 describe("rewriteNextRelease", () => {
-  it("moves a released bullet up, without its comment, and names the new version", () => {
+  it("moves a released bullet up, without its comment, keeping a current release line", () => {
     const result = rewriteNextRelease(README, ["pending-thing"], "0.0.4");
     expect(result).toEqual({
       ok: true,
@@ -152,7 +149,7 @@ describe("rewriteNextRelease", () => {
 
   it("keeps the blank lines between the bullets it keeps in such a list", () => {
     const text = [
-      "# Synthetic\n\n## What the latest release ships\n\nIn 0.0.3, the version on npm:\n\n- **Old.** Shipped.\n",
+      "# Synthetic\n\n## What the latest release ships\n\nIn the latest release:\n\n- **Old.** Shipped.\n",
       "## In the next release\n\n- Gone. <!-- changesets: a -->\n\n- One. <!-- changesets: b -->",
       "  More of one.\n\n  A second paragraph of one.\n\n- Two. <!-- changesets: c -->\n\nEnd.\n",
     ].join("\n");
@@ -174,24 +171,27 @@ describe("rewriteNextRelease", () => {
     );
   });
 
-  it("rewrites the version lines when the README has no next-release section", () => {
+  it("names a new release line when the README has no next-release section", () => {
     const text = `# Synthetic\n\n${LATEST}${STATUS}`;
-    expect(rewriteNextRelease(text, [], "0.0.4")).toEqual({
+    expect(rewriteNextRelease(text, [], "0.1.0")).toEqual({
       ok: true,
       changed: true,
       moved: 0,
       kept: 0,
       narrowed: 0,
-      text: released(text, []),
+      text: text.replace("**The `0.0` line.**", "**The `0.1` line.**"),
     });
   });
 
-  it("rewrites a version line wrapped over two lines", () => {
-    const text = "# Synthetic\n\nEarly, and released:\n0.0.3\nis on npm.\n";
-    const result = rewriteNextRelease(text, [], "0.0.4");
-    expect(result.ok && result.text).toBe(
-      "# Synthetic\n\nEarly, and released:\n0.0.4\nis on npm.\n",
-    );
+  it("leaves the release line as it is for a version on the same line", () => {
+    const text = `# Synthetic\n\n${LATEST}${STATUS}`;
+    expect(rewriteNextRelease(text, [], "0.0.9")).toMatchObject({ ok: true, changed: false });
+  });
+
+  it("names a new release line in a marker wrapped over two lines", () => {
+    const text = "# Synthetic\n\nEarly. **The `0.0`\nline.** Released.\n";
+    const result = rewriteNextRelease(text, [], "1.2.0");
+    expect(result.ok && result.text).toBe("# Synthetic\n\nEarly. **The `1.2`\nline.** Released.\n");
   });
 
   it("leaves a README with no such sections untouched", () => {
@@ -349,9 +349,9 @@ describe("syncNextRelease and the script", () => {
   });
 
   // What npm shows for the release: every bullet it shipped is under What the latest release ships,
-  // without its comment, and the README names the new version as the one on npm. On the Version
+  // without its comment, and the README names the new version's release line. On the Version
   // Packages commit itself the README has no next-release bullets left, and this still holds.
-  it("moves the repository's released bullets up and names the new version on npm", () => {
+  it("moves the repository's released bullets up and names the new release line", () => {
     const bullets = nextReleaseTexts(repoReadme);
     layout({ version: "9.9.9" }, repoReadme, []);
     expect(syncNextRelease(dir).code).toBe(0);
@@ -359,10 +359,7 @@ describe("syncNextRelease and the script", () => {
     const latest = sectionOf(after, "## What the latest release ships");
     for (const bullet of bullets) expect(latest).toContain(bullet);
     expect(latest).not.toContain("<!--");
-    expect([...after.matchAll(ON_NPM)].map((m) => m[0])).toEqual(
-      [...repoReadme.matchAll(ON_NPM)].map(() => "9.9.9"),
-    );
-    expect([...after.matchAll(ON_NPM)].length).toBeGreaterThanOrEqual(2);
+    expect([...after.matchAll(LINE)].map((m) => m[1])).toEqual(["9.9"]);
   });
 
   it("keeps the repository's pending bullets where they are", () => {
@@ -379,7 +376,7 @@ describe("syncNextRelease and the script", () => {
     expect(syncNextRelease(dir)).toEqual({
       code: 0,
       message:
-        "sync-next-release: README.md moved 1 released bullet(s) up; 1 left, 1 naming only pending changesets; the version lines name 0.0.4",
+        "sync-next-release: README.md moved 1 released bullet(s) up; 1 left, 1 naming only pending changesets; the release line is 0.0",
     });
   });
 
@@ -388,7 +385,7 @@ describe("syncNextRelease and the script", () => {
     expect(syncNextRelease(dir)).toEqual({
       code: 0,
       message:
-        "sync-next-release: README.md moved 2 released bullet(s) up; 0 left; the version lines name 0.0.4",
+        "sync-next-release: README.md moved 2 released bullet(s) up; 0 left; the release line is 0.0",
     });
   });
 
@@ -453,7 +450,7 @@ describe("syncNextRelease and the script", () => {
       code: 0,
       stdout: "",
       stderr:
-        "sync-next-release: README.md moved 2 released bullet(s) up; 0 left; the version lines name 0.0.4\n",
+        "sync-next-release: README.md moved 2 released bullet(s) up; 0 left; the release line is 0.0\n",
     });
     expect(readFileSync(join(dir, "README.md"), "utf8")).not.toContain("## In the next release");
   });
@@ -468,7 +465,7 @@ describe("syncNextRelease and the script", () => {
       await import("../../scripts/sync-next-release.js");
       expect(process.exitCode).toBe(0);
       expect(stderr).toHaveBeenCalledWith(
-        "sync-next-release: README.md moved 0 released bullet(s) up; 2 left, 1 naming only pending changesets; the version lines name 0.0.4\n",
+        "sync-next-release: README.md moved 0 released bullet(s) up; 2 left, 1 naming only pending changesets; the release line is 0.0\n",
       );
     } finally {
       process.exitCode = exitCode;

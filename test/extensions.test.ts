@@ -25,7 +25,7 @@ import {
   LISTEN_SOURCE,
   MEMORY_STORE_FILE,
   POLL_SOURCE,
-} from "./extension-helpers.js";
+} from "./_helpers/extension-helpers.js";
 import {
   ADT_A01,
   ADT_A08,
@@ -35,10 +35,10 @@ import {
   LAB_TRANSFORM,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
-import { controlIdOf, exchange, msaOf } from "./mllp-helpers.js";
-import { opened } from "./memory-store.js";
-import { CLOSED_PORT, onPickedPorts, sourceListening } from "./net-helpers.js";
+} from "./_helpers/helpers.js";
+import { controlIdOf, exchange, msaOf } from "./_helpers/mllp-helpers.js";
+import { opened } from "./_helpers/memory-store.js";
+import { CLOSED_PORT, onPickedPorts, sourceListening } from "./_helpers/net-helpers.js";
 
 const engines: Engine[] = [];
 const stores: MessageStore[] = [];

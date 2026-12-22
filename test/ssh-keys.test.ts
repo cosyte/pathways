@@ -6,12 +6,13 @@ import { join } from "node:path";
 import { utils } from "ssh2";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { cleanUp, makeProject } from "./helpers.js";
-import { ed25519KeyPair, type SshKeyPair } from "./ssh-keys.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
+import { ed25519KeyPair, type SshKeyPair } from "./_helpers/ssh-keys.js";
 
-// The throwaway keys the SFTP suites start OpenSSH's server with (test/ssh-keys.ts). Each must read
-// back whole in the SSH package and in ssh-keygen, including a key whose public key starts with a
-// zero byte: the package's own generator cuts that byte off, so about one key in 256 was unreadable.
+// The throwaway keys the SFTP suites start OpenSSH's server with (test/_helpers/ssh-keys.ts). Each
+// must read back whole in the SSH package and in ssh-keygen, including a key whose public key
+// starts with a zero byte: the package's own generator cuts that byte off, so about one key in 256
+// was unreadable.
 
 /** The key blob of an OpenSSH public key line. */
 const blobOf = (line: string): Buffer => Buffer.from(String(line.split(" ")[1]), "base64");

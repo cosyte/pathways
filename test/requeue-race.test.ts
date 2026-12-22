@@ -37,8 +37,8 @@ import {
   testStorage,
   type TestDatabase,
   type TestStorage,
-} from "./databases.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+} from "./_helpers/databases.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const BIN = join(import.meta.dirname, "../src/bin/pathways.ts");
 

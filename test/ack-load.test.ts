@@ -53,7 +53,7 @@ describe("loading the ACK builder", () => {
         'const { parseHL7, Hl7Message } = await import("@cosyte/hl7");',
         'const header = parseHL7("MSH|^~\\\\&|SYNTH|TESTFAC|LAB|TESTFAC|20261107120000||ADT^A01|MSG1|P|2.5.1\\r");',
         "const ack = Buffer.from(defaultAckBuilder({ code: 'AA', reason: 'stored', problem: undefined, header, messageId: 1 })).toString();",
-        "const placeholder = Buffer.from(defaultAckBuilder({ code: 'AR', reason: 'unreadable', problem: 'NO_MSH_SEGMENT', header: undefined, messageId: 1 })).toString();",
+        "const placeholder = Buffer.from(defaultAckBuilder({ code: 'AR', reason: 'unreadable', problem: 'HL7_NO_MSH_SEGMENT', header: undefined, messageId: 1 })).toString();",
         "process.stdout.write(JSON.stringify({ msa: ack.split('\\r')[1], placeholder: placeholder.split('\\r')[1], instance: header instanceof Hl7Message }));",
       ].join("\n"),
     );

@@ -30,17 +30,17 @@ The example's channel, `vet-results-to-xml`, does four things. Its files are on
      an `XPN`, so the family name is `XPN.1`), and a pipe-delimited message does not carry its types.
      The transform holds a table of the HL7 v2.5 type of each field the example's results fill that
      has components. A field with more than one component and no type in the table is refused with
-     `DATA_TYPE_UNKNOWN`, so the message fails rather than go out in a shape the receiver cannot
+     `HL7_XML_DATA_TYPE_UNKNOWN`, so the message fails rather than go out in a shape the receiver cannot
      read. A field with one value and no type in the table is written as text; check the table
      against your receiver's schema, or read the types from a sample document with
      `xmlDataTypes`.
    - **The groups.** The encoding places the segments in the message structure's groups
-     (`ORU_R01.PATIENT_RESULT`, `ORU_R01.ORDER_OBSERVATION` and the rest), and their names come from
-     each version's published schema. `@cosyte/hl7` ships the table for `ORU_R01` in v2.5, the
-     example's results, in `XML_GROUP_TABLES`. For a structure or version it has no table for, pass
-     the table your receiver's schema gives as `groups`, the way the example's stand-in passes the
-     `ACK` structure it writes its answers in. The transform fails a result of a version with no
-     table rather than guess.
+     (`ORU_R01.REPORT`, `ORU_R01.ORDER` and the rest), and their names come from your receiver's
+     schema. `@cosyte/hl7` ships no group table, so the transform holds one for `ORU_R01` and
+     passes it as `groups`, the way the example's stand-in passes the `ACK` structure it writes its
+     answers in. The example's groups are made up for it, not a copy of any published structure:
+     write yours from your receiver's schema. The transform fails a result of a version other
+     than v2.5 rather than guess.
 
    The document goes in the `urn:hl7-org:v2xml` namespace. A receiver that asks for none gets it with
    `namespace: null`.
@@ -101,8 +101,8 @@ CI runs these on every change to Pathways, on synthetic messages only:
 - **Not the network's own message.** The network's public documents describe its results message as
   `OPU_R25` in the HL7 v2.6 XML encoding, answered by `ACK_R25` (see
   [For the animal diagnostic lab network](./send-and-receive-http.md#for-the-animal-diagnostic-lab-network)).
-  This example writes `ORU_R01` in v2.5, the structure `@cosyte/hl7` ships groups for. Building an
-  `OPU_R25`, its groups and its data types is for your transform, from the network's own schema.
+  This example writes `ORU_R01` in v2.5, in groups made up for it. Building an `OPU_R25`, its
+  groups and its data types is for your transform, from the network's own schema.
 - **No schema validation.** Nothing checks the document against a published XML schema. The data
   types in the transform's table are the v2.5 types of the fields these synthetic results fill, and
   a real lab's results will fill others.

@@ -68,8 +68,7 @@ export default ((msg) => {
   // Only admissions go to the lab. Every other message is filtered out.
   if (!msg.is("ADT^A01")) return null;
   // MSH-5 is the receiving application.
-  msg.setField("MSH.5", "LAB");
-  return msg;
+  return msg.withField("MSH.5", "LAB");
 }) satisfies Transform;
 ```
 

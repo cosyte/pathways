@@ -18,7 +18,7 @@ import {
 } from "../src/connectors/file.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
 import { connectorsFor } from "../src/engine/engine.js";
-import { captureLogger, cleanUp, dropFile, makeProject, usePlatform } from "./helpers.js";
+import { captureLogger, cleanUp, dropFile, makeProject, usePlatform } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 afterEach(() => {

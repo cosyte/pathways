@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { parse as oracleParse } from "csv-parse/sync";
 import fc from "fast-check";
+import { assertProperty } from "@cosyte/test-utils";
 import { afterEach, describe, expect, expectTypeOf, it } from "vitest";
 
 import type { CsvRecord, CsvTable, MessageFor, TransformFor } from "../src/transform.js";
@@ -19,8 +20,8 @@ import {
   writeCsv,
   type CsvSettings,
 } from "../src/engine/worker-entry.js";
-import { TEST_DATABASES, testStorage } from "./databases.js";
-import { captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
+import { TEST_DATABASES, testStorage } from "./_helpers/databases.js";
+import { captureLogger, cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
 
 // Every cell below is synthetic: codes and names that are plainly fake.
 
@@ -382,7 +383,8 @@ describe("format: csv, a differential check against csv-parse", () => {
     force || /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
 
   it("reads every well-formed body as csv-parse does", () => {
-    fc.assert(
+    assertProperty(
+      "reads every well-formed body as csv-parse does",
       fc.property(
         fc.integer({ min: 1, max: 5 }).chain((width) =>
           fc.array(fc.array(fc.tuple(cell, fc.boolean()), { minLength: width, maxLength: width }), {
@@ -411,7 +413,8 @@ describe("format: csv, a differential check against csv-parse", () => {
   });
 
   it("writes any table so both readers read it back as it was", () => {
-    fc.assert(
+    assertProperty(
+      "writes any table so both readers read it back as it was",
       fc.property(
         fc.array(fc.array(cell, { minLength: 2, maxLength: 4 }), { minLength: 1, maxLength: 6 }),
         (cells) => {

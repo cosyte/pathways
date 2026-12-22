@@ -1,8 +1,8 @@
-// The in-memory store of test/memory-store.ts with the node methods a custom store may add, written
-// as a user would add them: one row per node id, every time from one clock (here this process's,
-// standing in for a database's). Every store this module makes shares the rows, as engines on one
-// database share its table. Given `options.fail`, a method rejects, for the tests of what the
-// engine does then.
+// The in-memory store of test/_helpers/memory-store.ts with the node methods a custom store may
+// add, written as a user would add them: one row per node id, every time from one clock (here this
+// process's, standing in for a database's). Every store this module makes shares the rows, as
+// engines on one database share its table. Given `options.fail`, a method rejects, for the tests of
+// what the engine does then.
 import type {
   NodeInfo,
   NodeJoin,
@@ -11,7 +11,7 @@ import type {
   NodeSelf,
   NodeState,
   StoreFactory,
-} from "../src/index.js";
+} from "../../src/index.js";
 import { MemoryStore } from "./memory-store.js";
 
 interface Row extends NodeInfo {

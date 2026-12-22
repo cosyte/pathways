@@ -378,7 +378,7 @@ async function workerFor(
     workers.set(channel.name, worker);
     return worker;
   } catch (error) {
-    /* v8 ignore next: start() rejects only with TransformLoadError */
+    /* v8 ignore next -- start() rejects only with TransformLoadError */
     if (!(error instanceof TransformLoadError)) throw error;
     workers.set(channel.name, error.failure);
     return error.failure;

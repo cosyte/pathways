@@ -115,7 +115,7 @@ async function rootOf(
   const reader = await ccda();
   try {
     const document = reader.parseSecureXml(text, reader.resolveLimits(limits), ignore, ignore);
-    /* v8 ignore next: a well-formed document always has a root element */
+    /* v8 ignore next -- a well-formed document always has a root element */
     return (document.documentElement as Node | null) ?? undefined;
   } catch {
     return undefined;

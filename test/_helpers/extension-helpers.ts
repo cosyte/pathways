@@ -169,7 +169,7 @@ export default (request: Request): Uint8Array => {
 export const HANGING_ACK =
   "export default (): Promise<Uint8Array> => new Promise(() => undefined);\n";
 
-/** The in-memory store's module, test/memory-store.ts, for `storage: { module }`. */
+/** The in-memory store's module, test/_helpers/memory-store.ts, for `storage: { module }`. */
 export const MEMORY_STORE_FILE = fileURLToPath(new URL("./memory-store.ts", import.meta.url));
 
 /** Waits until `check` passes, or fails after `timeoutMs`. */

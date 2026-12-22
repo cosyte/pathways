@@ -15,7 +15,7 @@ import { Engine } from "../src/engine/engine.js";
 import type * as StorageOpen from "../src/storage/open.js";
 import { openRawStore, openStore } from "../src/storage/open.js";
 import { Store } from "../src/storage/store.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 vi.mock("../src/config/load.js", async (original) => {
   const actual = await original<typeof ConfigLoad>();

@@ -157,7 +157,7 @@ async function resolveFromModules(
         `pathways.yaml: secrets.${config.name}.module`,
       );
     } catch (error) {
-      /* v8 ignore next: building a provider throws only ExtensionLoadError */
+      /* v8 ignore next -- building a provider throws only ExtensionLoadError */
       if (!(error instanceof ExtensionLoadError)) throw error;
       for (const key of requests.keys()) outcomes.set(key, error.message);
       continue;
@@ -228,7 +228,7 @@ async function roundTrip(
     if (error instanceof ConfigError) {
       return { kind, status: "failed", keyId: null, problems: error.problems };
     }
-    /* v8 ignore next: the rest throw only ExtensionLoadError */
+    /* v8 ignore next -- the rest throw only ExtensionLoadError */
     if (!(error instanceof ExtensionLoadError)) throw error;
     return { kind, status: "failed", keyId: null, problems: [error.message] };
   }

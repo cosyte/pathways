@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import fc from "fast-check";
+import { assertProperty } from "@cosyte/test-utils";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadProject } from "../src/config/load.js";
@@ -28,7 +29,13 @@ import {
 } from "../src/engine/metrics.js";
 import type { LifecycleEvent } from "../src/extensions/events.js";
 import type { Store } from "../src/storage/store.js";
-import { available, closeAdmins, dropDatabases, TEST_DATABASES, testStorage } from "./databases.js";
+import {
+  available,
+  closeAdmins,
+  dropDatabases,
+  TEST_DATABASES,
+  testStorage,
+} from "./_helpers/databases.js";
 import {
   ADT_A01,
   ADT_A08,
@@ -37,10 +44,10 @@ import {
   dropFile,
   LAB_TRANSFORM,
   makeProject,
-} from "./helpers.js";
-import { MemoryStore } from "./memory-store.js";
-import { send } from "./net-helpers.js";
-import { parseOpenMetrics } from "./openmetrics.js";
+} from "./_helpers/helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
+import { send } from "./_helpers/net-helpers.js";
+import { parseOpenMetrics } from "./_helpers/openmetrics.js";
 
 /** 2026-11-10T12:00:00.000Z: every series in the golden text was made then. */
 const MADE_AT = Date.UTC(2026, 10, 10, 12, 0, 0);
@@ -330,7 +337,8 @@ describe("a channel name that would break the text", () => {
   });
 
   it("whatever its characters, the text stays valid and the name reads back whole", () => {
-    fc.assert(
+    assertProperty(
+      "whatever its characters, the text stays valid and the name reads back whole",
       fc.property(fc.string({ unit: "binary" }), (name) => {
         const metrics = new EngineMetrics([{ name, destinations: 1 }], () => MADE_AT);
         metrics.deliveryAttempt(name, 0, "delivered", 0.02);
@@ -343,6 +351,7 @@ describe("a channel name that would break the text", () => {
           }
         }
       }),
+      {},
     );
   });
 });

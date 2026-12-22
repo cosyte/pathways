@@ -28,7 +28,7 @@ import { resolveSecrets, Secrets, secretsOf } from "../src/secrets/resolve.js";
 import { secretUses } from "../src/secrets/sources.js";
 import { dialectFor } from "../src/storage/dialects.js";
 import { configuredName } from "../src/env.js";
-import { serverStorage } from "./databases.js";
+import { serverStorage } from "./_helpers/databases.js";
 import {
   ADT_A01,
   captureLogger,
@@ -37,11 +37,11 @@ import {
   LAB_TRANSFORM,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
-import { receiver, status, type Receiver } from "./net-helpers.js";
-import { built } from "./secret-vault.js";
+} from "./_helpers/helpers.js";
+import { receiver, status, type Receiver } from "./_helpers/net-helpers.js";
+import { built } from "./_helpers/secret-vault.js";
 
-const VAULT = fileURLToPath(new URL("./secret-vault.ts", import.meta.url));
+const VAULT = fileURLToPath(new URL("./_helpers/secret-vault.ts", import.meta.url));
 const TOKEN = "synthetic-vault-token-0123456789";
 
 const receivers: Receiver[] = [];

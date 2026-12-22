@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 
 import { channelSchema, configJsonSchemas, FORMATS, projectSchema } from "../src/config/schema.js";
-import { DOCS_DIR, fences, pagePaths, ROOT } from "./docs-helpers.js";
+import { DOCS_DIR, fences, pagePaths, ROOT } from "./_helpers/docs-helpers.js";
 
 /**
  * The JSON Schemas the build ships for `channel.yaml` and `pathways.yaml`, held to the Zod schemas

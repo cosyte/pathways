@@ -569,7 +569,7 @@ export interface ArchiveFiles {
 }
 
 /** How a file is opened to flush it: on Windows, `fsync` needs a handle that can write. */
-/* v8 ignore next */
+/* v8 ignore next -- one arm per system, and a run is on one system */
 const FILE_FLUSH = process.platform === "win32" ? "r+" : "r";
 
 /** Opens `path` with `flags` and flushes it to disk. */
@@ -611,7 +611,7 @@ export const LOCAL_ARCHIVE_FILES: ArchiveFiles = {
   rename: (from, to) => rename(from, to),
   /** Flushes the folder, except on Windows. */
   syncDir: async (dir) => {
-    /* v8 ignore next: Windows cannot open a folder to flush it */
+    /* v8 ignore next -- Windows cannot open a folder to flush it */
     if (process.platform === "win32") return;
     await flush(dir, "r");
   },

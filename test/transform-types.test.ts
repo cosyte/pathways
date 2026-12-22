@@ -17,7 +17,7 @@ import type {
   TransformOutput,
   X12Interchange,
 } from "../src/index.js";
-import { ADT_A01, ADT_A08, CCDA_DOCUMENT, FHIR_PATIENT, X12_270 } from "./helpers.js";
+import { ADT_A01, ADT_A08, CCDA_DOCUMENT, FHIR_PATIENT, X12_270 } from "./_helpers/helpers.js";
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 const text = (body: Uint8Array | undefined): string => new TextDecoder().decode(body);
@@ -33,11 +33,10 @@ async function run<In, Out>(
 
 // --- The transforms, written as a user would write them in transform.ts ---------------------------
 
-/** The plan's own example, unchanged: `Transform` still means HL7 v2. */
+/** A plain HL7 v2 route, unchanged: `Transform` still means HL7 v2. */
 const routeA01 = ((msg) => {
   if (!msg.is("ADT^A01")) return null;
-  msg.setField("MSH.5", "LAB");
-  return msg;
+  return msg.withField("MSH.5", "LAB");
 }) satisfies Transform;
 
 /** A FHIR transform, typed from the format name. The model is immutable, so it returns a new one. */

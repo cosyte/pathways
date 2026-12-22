@@ -609,6 +609,8 @@ function resolveStorage(
       idleTimeoutMs: server.pool?.idleTimeout ?? DEFAULT_POOL_IDLE_TIMEOUT_MS,
     },
     connectTimeoutMs: server.connectTimeout ?? DEFAULT_DATABASE_CONNECT_TIMEOUT_MS,
+    // Only when set to entra, so a block without it reads as it did before.
+    ...(server.auth === "entra" ? { auth: server.auth } : {}),
   };
 }
 

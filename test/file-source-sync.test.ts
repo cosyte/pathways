@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { FileSource } from "../src/connectors/file.js";
 import type { MessageSink } from "../src/connectors/types.js";
-import { cleanUp, dropFile, makeProject, usePlatform } from "./helpers.js";
+import { cleanUp, dropFile, makeProject, usePlatform } from "./_helpers/helpers.js";
 
 /**
  * Each move, each flush to disk and each message handed in, in order; whether a flush of a folder

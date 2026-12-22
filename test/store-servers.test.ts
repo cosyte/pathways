@@ -15,7 +15,7 @@ import {
   serverStorage,
   URL_ENV,
   type TestDatabase,
-} from "./databases.js";
+} from "./_helpers/databases.js";
 import {
   ADT_A01,
   ADT_A08,
@@ -24,7 +24,7 @@ import {
   dropFile,
   LAB_TRANSFORM,
   makeProject,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 afterEach(async () => {
   await dropDatabases();

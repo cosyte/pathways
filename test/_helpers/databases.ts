@@ -2,11 +2,11 @@ import { randomBytes } from "node:crypto";
 
 import { Kysely, sql } from "kysely";
 
-import type { DatabaseStorage, ServerStorage, StorageKind } from "../src/config/schema.js";
-import type { Env } from "../src/connectors/endpoint.js";
-import { dialectFor } from "../src/storage/dialects.js";
-import { ENGINE_LEASE, Store, type StoreOptions } from "../src/storage/store.js";
-import { configuredName } from "../src/env.js";
+import type { DatabaseStorage, ServerStorage, StorageKind } from "../../src/config/schema.js";
+import type { Env } from "../../src/connectors/endpoint.js";
+import { dialectFor } from "../../src/storage/dialects.js";
+import { ENGINE_LEASE, Store, type StoreOptions } from "../../src/storage/store.js";
+import { configuredName } from "../../src/env.js";
 
 /**
  * One database the storage, engine and operator suites run on. SQLite always runs; each server runs

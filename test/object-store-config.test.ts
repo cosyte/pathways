@@ -10,7 +10,7 @@ import { ObjectDestination, ObjectSource } from "../src/connectors/object-store.
 import { S3Bucket } from "../src/connectors/s3.js";
 import { connectorsFor } from "../src/engine/engine.js";
 import { secretUses } from "../src/secrets/sources.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 // The channel keys source.file.s3, source.file.azblob, destinations[].file.s3 and
 // destinations[].file.azblob: what the schema takes and refuses, what they resolve to, and the

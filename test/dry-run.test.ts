@@ -20,10 +20,10 @@ import {
   dropFile,
   LAB_TRANSFORM,
   makeProject,
-} from "./helpers.js";
-import { built } from "./secret-vault.js";
+} from "./_helpers/helpers.js";
+import { built } from "./_helpers/secret-vault.js";
 
-const VAULT = fileURLToPath(new URL("./secret-vault.ts", import.meta.url));
+const VAULT = fileURLToPath(new URL("./_helpers/secret-vault.ts", import.meta.url));
 
 afterEach(cleanUp);
 

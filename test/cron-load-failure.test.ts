@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ConfigError, loadProject } from "../src/config/load.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const loader: { thrown: unknown } = vi.hoisted(() => ({ thrown: undefined }));
 

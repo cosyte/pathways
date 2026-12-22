@@ -54,7 +54,7 @@ export interface AckRequest {
   readonly reason: AckReason;
   /**
    * For an `unreadable` message, what was wrong, as a stable code: one of `@cosyte/hl7`'s parse
-   * codes (such as `NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or
+   * codes (such as `HL7_NO_MSH_SEGMENT`), `NO_CONTROL_ID`, `MULTIPLE_MESSAGES` or
    * `MLLP_TRAILING_BYTES`.
    */
   readonly problem: string | undefined;
@@ -85,8 +85,7 @@ export interface AckRequest {
  * import { parseHL7 } from "@cosyte/hl7";
  *
  * export default ((request) => {
- *   const ack = parseHL7(Buffer.from(defaultAckBuilder(request)));
- *   ack.setField("MSH.3", "PATHWAYS");
+ *   const ack = parseHL7(Buffer.from(defaultAckBuilder(request))).withField("MSH.3", "PATHWAYS");
  *   return Buffer.from(ack.toString());
  * }) satisfies AckBuilder;
  * ```
@@ -149,7 +148,7 @@ function hl7(): typeof Hl7 {
   if (library !== undefined) return library;
   const require = createRequire(import.meta.url);
   const resolve = (import.meta as { resolve?: (specifier: string) => string }).resolve;
-  /* v8 ignore next 3 -- the CommonJS build's branch: the tests run the ES module source */
+  /* v8 ignore next -- the CommonJS build's branch: the tests run the ES module source */
   library = (
     resolve === undefined ? require("@cosyte/hl7") : require(fileURLToPath(resolve("@cosyte/hl7")))
   ) as typeof Hl7;

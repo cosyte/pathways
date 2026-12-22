@@ -93,7 +93,7 @@ export function transformConfigFor(
   try {
     return { resolved: resolveTransformConfig(project.config, channel, env) };
   } catch (error) {
-    /* v8 ignore next: resolveTransformConfig throws only a ConfigError */
+    /* v8 ignore next -- resolveTransformConfig throws only a ConfigError */
     if (!(error instanceof ConfigError)) throw error;
     return { kind: "load", name: error.name, code: "TRANSFORM_CONFIG", detail: error.message };
   }

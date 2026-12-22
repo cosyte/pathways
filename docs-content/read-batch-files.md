@@ -67,7 +67,7 @@ import type { Hl7Message, TransformContext } from "@cosyte/pathways";
 
 export default (msg: Hl7Message, ctx: TransformContext): Hl7Message => {
   if (ctx.source?.kind === "file" && ctx.source.batch !== undefined) {
-    msg.setField("MSH.10", `${ctx.source.batch.hash}-${String(ctx.source.batch.piece)}`);
+    return msg.withField("MSH.10", `${ctx.source.batch.hash}-${String(ctx.source.batch.piece)}`);
   }
   return msg;
 };
@@ -92,7 +92,7 @@ with the code `BATCH_FILE_TOO_LARGE`. The file source's own `maxSize` still appl
 ## Pieces and files that cannot be read
 
 - With `split: hl7`, a piece `@cosyte/hl7` cannot read (text before the first `MSH`, a header too
-  short) is stored as a failed message, with an error such as `batch: NO_MSH_SEGMENT` and no
+  short) is stored as a failed message, with an error such as `batch: HL7_NO_MSH_SEGMENT` and no
   content. The pieces after it are stored as usual.
 - A file with no piece at all, such as one of blank lines, is failed whole with `BATCH_EMPTY`.
 
@@ -159,7 +159,7 @@ one message with one ACK.
 Each batch read to the end is recorded in the [audit log](./read-the-audit-log.md) as a `batch` entry
 with counts only: `pieces`, `stored`, `failed` (stored as failed), and `duplicates` (stored before,
 by an earlier run or an earlier request). A file failed whole is recorded `refused`, with its
-`reason`. An envelope warning, such as `BATCH_COUNT_MISMATCH` on a batch taken with `accept`, is
+`reason`. An envelope warning, such as `HL7_BATCH_COUNT_MISMATCH` on a batch taken with `accept`, is
 in `warnings`. No entry, log line or error names a file or holds message text.
 
 ## Related

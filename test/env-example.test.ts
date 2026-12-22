@@ -5,9 +5,9 @@
  *   with `ENGINE_VARIABLES`, the list src/env.ts exports of the variables Pathways reads by a fixed
  *   name: each lists every entry, under a comment of its own with a placeholder in place of any
  *   secret, and no other variable but the example's Compose variables. What keeps that list whole is
- *   elsewhere: the type checker (test/env-types.ts) and the lint rule (test/env-access.test.ts)
- *   refuse the listed ways of reading a fixed-name variable outside it, and any other route is
- *   caught by review, not by a check.
+ *   elsewhere: the type checker (test/_helpers/env-types.ts) and the lint rule
+ *   (test/env-access.test.ts) refuse the listed ways of reading a fixed-name variable outside it,
+ *   and any other route is caught by review, not by a check.
  * - The Compose example lists every variable its `compose.yaml` and its configuration name.
  * - The starter carries the same `compose.yaml` and `.env.example` as the example, and the example's
  *   channel is the starter's.

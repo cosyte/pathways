@@ -14,8 +14,8 @@ import { Engine } from "../src/engine/engine.js";
 import { transferable } from "../src/engine/worker-entry.js";
 import { copiesBodies, markCopiesBodies, ownsBuffer, release } from "../src/storage/ownership.js";
 import { Store } from "../src/storage/store.js";
-import { captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
-import { MemoryStore } from "./memory-store.js";
+import { captureLogger, cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
 
 afterEach(cleanUp);
 

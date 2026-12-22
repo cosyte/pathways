@@ -34,7 +34,7 @@ import {
   TEST_DATABASES,
   testStorage,
   type TestDatabase,
-} from "./databases.js";
+} from "./_helpers/databases.js";
 import {
   ADT_A01,
   ADT_A08,
@@ -45,7 +45,7 @@ import {
   LAB_TRANSFORM,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 const stores: Store[] = [];
 const engines: Engine[] = [];

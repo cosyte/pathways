@@ -24,7 +24,7 @@ import {
 } from "../src/engine/probes.js";
 import { migrations, Store, type MessageStore } from "../src/storage/store.js";
 import { VERSION } from "../src/version.js";
-import { MEMORY_STORE_FILE } from "./extension-helpers.js";
+import { MEMORY_STORE_FILE } from "./_helpers/extension-helpers.js";
 import {
   ADT_A01,
   captureLogger,
@@ -33,8 +33,8 @@ import {
   dropFileWhileRunning,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
-import { CLOSED_PORT, onPickedPorts, orTaken, send } from "./net-helpers.js";
+} from "./_helpers/helpers.js";
+import { CLOSED_PORT, onPickedPorts, orTaken, send } from "./_helpers/net-helpers.js";
 
 const closers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -43,7 +43,7 @@ afterEach(async () => {
   await cleanUp();
 });
 
-const LEASED_STORE_FILE = join(import.meta.dirname, "lease-memory-store.ts");
+const LEASED_STORE_FILE = join(import.meta.dirname, "_helpers", "lease-memory-store.ts");
 beforeEach(async () => {
   const leased = (await import(pathToFileURL(LEASED_STORE_FILE).href)) as {
     leaseRows: Map<string, unknown>;

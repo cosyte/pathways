@@ -126,7 +126,7 @@ export async function sendOnce(
   if (!written) throw new MllpDialError("SEND_TIMEOUT");
 }
 
-/* v8 ignore next 3: a listener for an error nothing waits on any more, so none reaches a test */
+/* v8 ignore next -- a listener for an error nothing waits on any more, so none reaches a test */
 function ignore(): void {
   return undefined;
 }

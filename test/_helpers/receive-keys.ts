@@ -1,7 +1,7 @@
 // Run by test/receive-race.test.ts as a process of its own: opens the SQLite store at argv[2] and
 // hands in, resumed, one synthetic note under each of argv[3] idempotency keys, in order, then
 // prints how many the store answered as already stored.
-import { Store } from "../src/storage/store.js";
+import { Store } from "../../src/storage/store.js";
 
 async function main(): Promise<void> {
   const [file = "", count = "0"] = process.argv.slice(2);

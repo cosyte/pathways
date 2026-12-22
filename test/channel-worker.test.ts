@@ -11,7 +11,7 @@ import {
   TransformLoadError,
   type ChannelWorkerOptions,
 } from "../src/engine/channel-worker.js";
-import { ADT_A01, cleanUp, LAB_TRANSFORM, makeProject } from "./helpers.js";
+import { ADT_A01, cleanUp, LAB_TRANSFORM, makeProject } from "./_helpers/helpers.js";
 
 const workers: ChannelWorker[] = [];
 

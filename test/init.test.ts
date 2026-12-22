@@ -14,7 +14,7 @@ import {
   initProject,
   STARTER_KEY_FILE,
 } from "../src/starter/init.js";
-import { captureLogger, cleanUp, makeProject, usePlatform } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject, usePlatform } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

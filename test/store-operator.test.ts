@@ -19,8 +19,8 @@ import {
   freshDatabase,
   TEST_DATABASES,
   type TestDatabase,
-} from "./databases.js";
-import { cleanUp, makeProject } from "./helpers.js";
+} from "./_helpers/databases.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const stores: Store[] = [];
 

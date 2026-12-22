@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import * as S from "../bench/shapes.mjs";
 import { DEFAULT_SETTINGS } from "../src/config/schema.js";
 import { ChannelWorker } from "../src/engine/channel-worker.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const workers: ChannelWorker[] = [];
 
@@ -26,10 +26,8 @@ afterEach(async () => {
 
 /** The starter's kind of edit: address the message to the lab, and send it on. */
 const ADDRESS_TO_LAB = [
-  "export default (msg: { setField(path: string, value: string): void }) => {",
-  '  msg.setField("MSH.5", "LAB");',
-  "  return msg;",
-  "};",
+  "export default (msg: { withField(path: string, value: string): unknown }) =>",
+  '  msg.withField("MSH.5", "LAB");',
   "",
 ].join("\n");
 

@@ -187,7 +187,7 @@ export class LocalKeyProvider implements KeyProvider {
     }
     return new Promise((resolve, reject) => {
       hkdf("sha256", key, INDEX_SALT, info, KEY_BYTES, (error, derived) => {
-        /* v8 ignore next: HKDF of a 32-byte key to 32 bytes does not fail */
+        /* v8 ignore next -- HKDF of a 32-byte key to 32 bytes does not fail */
         if (error !== null) reject(error);
         else resolve(Buffer.from(derived));
       });

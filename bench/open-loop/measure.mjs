@@ -1,7 +1,7 @@
 // The arithmetic of the open-loop bench, kept apart from its processes so the tests can hold it:
 // the latency histogram and the percentiles read from it, the slope of a series, whether a queue
-// stayed flat, the capacity rule, the spread of several runs, and the reading document in the
-// results format cosyte/benchmarks reads (@cosyte/bench's results schema, version 1).
+// stayed flat, the capacity rule, the spread of several runs, and the reading document in
+// @cosyte/bench's results format (its results schema, version 1).
 //
 // Latency is recorded in HdrHistogram (hdr-histogram-js) in microseconds, from the time a message
 // was meant to be sent to the time its ACK arrived, so a sender that falls behind is charged for the

@@ -8,8 +8,8 @@ import { CLAIMED_DIR, FileDestination, FileSource } from "../src/connectors/file
 import { fingerprint, HostKeyError, KnownHosts } from "../src/connectors/known-hosts.js";
 import { SftpLocation, type SftpOptions } from "../src/connectors/sftp.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
-import { fakeServer, fakeSsh2, resetFakeServer, UNREADABLE_KEY } from "./fake-ssh2.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { fakeServer, fakeSsh2, resetFakeServer, UNREADABLE_KEY } from "./_helpers/fake-ssh2.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 vi.mock("ssh2", () => fakeSsh2);
 

@@ -24,7 +24,7 @@ export function cronClass(): typeof Croner.Cron {
   if (library !== undefined) return library.Cron;
   const require = createRequire(import.meta.url);
   const resolve = (import.meta as { resolve?: (specifier: string) => string }).resolve;
-  /* v8 ignore next 3 -- the CommonJS build's branch: the tests run the ES module source */
+  /* v8 ignore next -- the CommonJS build's branch: the tests run the ES module source */
   library = (
     resolve === undefined ? require("croner") : require(fileURLToPath(resolve("croner")))
   ) as typeof Croner;

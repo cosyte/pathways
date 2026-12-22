@@ -423,7 +423,7 @@ export class ChannelWorker {
   ): Promise<TransformOutcome> {
     await this.start();
     const worker = this.worker;
-    /* v8 ignore next: start() either sets the worker or throws */
+    /* v8 ignore next -- start() either sets the worker or throws */
     if (worker === undefined) throw new Error("the transform worker did not start");
     const id = this.nextId++;
     const { timeoutMs } = this.options;

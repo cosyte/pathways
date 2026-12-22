@@ -10,7 +10,9 @@ import { afterAll, describe, expect, it } from "vitest";
 // in an HTML comment, `<!-- changesets: tcp-connector -->`. The release pull request consumes those
 // changesets into CHANGELOG.md, so this test fails on it until the bullet moves up. With no
 // changeset pending, the section may be empty or gone; while one is, it lists at least one bullet.
-// npm shows the README, so each version it names as the one on npm is package.json's.
+// npm shows the README, so the release line its Status names (**The `0.0` line.**) is the one
+// package.json is on, and it names no exact version as the one on npm: an exact version is stale
+// after one release.
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -65,20 +67,42 @@ function nextReleaseBullets(readme: string): string[] {
     .map((b) => b.split(/\n\n/)[0] ?? b);
 }
 
-/** A version the README names as the one on npm: "0.0.3, the version on npm", "0.0.3 is on npm". */
+/** An exact version named as the one on npm: "0.0.3, the version on npm", "0.0.3 is on npm". */
 const ON_NPM =
   /\b\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?=,\s+the\s+version\s+on\s+npm\b|\s+is\s+on\s+npm\b)/g;
 
+/** The release-line marker: **The `0.0` line.** */
+const LINE_MARKER = /\*\*The `(\d+\.\d+)`\s+line\.\*\*/g;
+
+/** The text of the README's `## Status` section, or undefined when it has none. */
+function statusSection(readme: string): string | undefined {
+  const start = readme.indexOf("\n## Status\n");
+  if (start === -1) return undefined;
+  const end = readme.indexOf("\n## ", start + 1);
+  return readme.slice(start, end === -1 ? readme.length : end);
+}
+
 /**
- * Why the README is wrong about the version on npm, or nothing. npm shows the README of the version
- * it serves, so each version the README names as the one on npm is package.json's, and it names one.
+ * Why the README is wrong about its release, or nothing. npm shows the README of the version it
+ * serves, so its Status names package.json's release line, once, and nothing names an exact version
+ * as the one on npm.
  */
-function wrongNpmVersion(readme: string, version: string): string[] {
-  const named = [...readme.matchAll(ON_NPM)].map((m) => m[0]);
-  if (named.length === 0) return ["the README names no version as the one on npm"];
-  return named
-    .filter((v) => v !== version)
-    .map((v) => `the README says ${v} is on npm, but package.json holds ${version}`);
+function wrongReleaseLine(readme: string, version: string): string[] {
+  const exact = [...readme.matchAll(ON_NPM)].map(
+    (m) => `the README names ${m[0]} as the one on npm, where it names the release line`,
+  );
+  const status = statusSection(readme);
+  if (status === undefined) return [...exact, "the README has no Status section"];
+  const lines = [...status.matchAll(LINE_MARKER)].map((m) => String(m[1]));
+  if (lines.length !== 1) {
+    return [...exact, `the README's Status names ${String(lines.length)} release lines, not one`];
+  }
+  const line = version.split(".").slice(0, 2).join(".");
+  if (lines[0] === line) return exact;
+  return [
+    ...exact,
+    `the README's Status names the ${String(lines[0])} line, but package.json holds ${version}`,
+  ];
 }
 
 /** The first line of a pending changeset's summary, or undefined once it is consumed. */
@@ -143,8 +167,8 @@ describe("release status", () => {
     expect(unreleasedClaims(pkg.description)).toEqual([]);
   });
 
-  it("the README names package.json's version as the one on npm", () => {
-    expect(wrongNpmVersion(read("README.md"), pkg.version)).toEqual([]);
+  it("the README's Status names package.json's release line, and no exact version", () => {
+    expect(wrongReleaseLine(read("README.md"), pkg.version)).toEqual([]);
   });
 
   it("the README lists something in the next release while a changeset is pending", () => {
@@ -215,24 +239,45 @@ describe("release status", () => {
       expect(staleNextRelease(readme([]), "", empty)).toEqual([]);
     });
 
-    it("passes a README whose every on-npm line names the version", () => {
-      const text = "What follows is in 0.0.4, the version on npm:\n\nReleased: 0.0.4\nis on npm.\n";
-      expect(wrongNpmVersion(text, "0.0.4")).toEqual([]);
+    const status = (text: string): string => `# Synthetic\n\n## Status\n\n${text}\n\n## Install\n`;
+
+    it("passes a README whose Status names the release line of package.json's version", () => {
+      expect(wrongReleaseLine(status("**The `0.0` line.** Released on npm."), "0.0.4")).toEqual([]);
+      expect(wrongReleaseLine(status("**The `0.1`\nline.**"), "0.1.12")).toEqual([]);
     });
 
-    it("fails a README that names another version as the one on npm", () => {
-      const text = "What follows is in 0.0.3, the version on npm:\n\nReleased: 0.0.4 is on npm.\n";
-      expect(wrongNpmVersion(text, "0.0.4")).toEqual([
-        "the README says 0.0.3 is on npm, but package.json holds 0.0.4",
-      ]);
-      expect(wrongNpmVersion("Released: 0.0.4-rc.1 is on npm.", "0.0.4")).toEqual([
-        "the README says 0.0.4-rc.1 is on npm, but package.json holds 0.0.4",
+    it("fails a README whose Status names another release line", () => {
+      expect(wrongReleaseLine(status("**The `0.0` line.**"), "0.1.0")).toEqual([
+        "the README's Status names the 0.0 line, but package.json holds 0.1.0",
       ]);
     });
 
-    it("fails a README that names no version as the one on npm", () => {
-      expect(wrongNpmVersion("Pathways is on npm.", "0.0.4")).toEqual([
-        "the README names no version as the one on npm",
+    it("fails a README whose Status names no release line, or two", () => {
+      expect(wrongReleaseLine(status("Released on npm."), "0.0.4")).toEqual([
+        "the README's Status names 0 release lines, not one",
+      ]);
+      expect(wrongReleaseLine(status("**The `0.0` line.** **The `0.0` line.**"), "0.0.4")).toEqual([
+        "the README's Status names 2 release lines, not one",
+      ]);
+      // A marker outside Status does not count.
+      expect(wrongReleaseLine(`**The \`0.0\` line.**${status("Early.")}`, "0.0.4")).toEqual([
+        "the README's Status names 0 release lines, not one",
+      ]);
+      expect(wrongReleaseLine("# Synthetic\n\n**The `0.0` line.**\n", "0.0.4")).toEqual([
+        "the README has no Status section",
+      ]);
+    });
+
+    it("fails a README that names an exact version as the one on npm", () => {
+      const text = status("**The `0.0` line.** What follows is in 0.0.4, the version on npm.");
+      expect(wrongReleaseLine(text, "0.0.4")).toEqual([
+        "the README names 0.0.4 as the one on npm, where it names the release line",
+      ]);
+      expect(
+        wrongReleaseLine(`Released: 0.0.4-rc.1 is on npm.${status("Early.")}`, "0.0.4"),
+      ).toEqual([
+        "the README names 0.0.4-rc.1 as the one on npm, where it names the release line",
+        "the README's Status names 0 release lines, not one",
       ]);
     });
 

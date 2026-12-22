@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   no-emdash:
-    uses: cosyte/.github/.github/workflows/gate-no-emdash-install.yml@402d4e1568e7078f69af42908ab1559ec44e1682 # workflows-2026-11-09-402d4e1568e7
+    uses: cosyte/.github/.github/workflows/gate-no-emdash-install.yml@8c4385954cad27276f39241deb085b397e9cf837 # workflows-2026-11-29-8c4385954cad
     with:
       node-version: "24"
     permissions:

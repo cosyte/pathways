@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { cachedStatements } from "../src/storage/dialects.js";
 import { Store } from "../src/storage/store.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 afterEach(async () => {
   vi.restoreAllMocks();

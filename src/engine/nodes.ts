@@ -62,8 +62,9 @@ export async function resolveNodeId(
     return { id, from: "kept" };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    // Another start wrote it first: take that one, so both name the same node.
-    const raced = code === "EEXIST" ? await readKept(file) : undefined;
+    // Another start made it first: take its id, so both name the same node. After any other
+    // failure there is no file to read, and the read finds none.
+    const raced = await readWritten(file);
     if (raced !== undefined) return { id: raced, from: "kept" };
     return { id, from: "unsaved", code };
   }
@@ -71,9 +72,31 @@ export async function resolveNodeId(
 
 /** The id kept in `file`, or undefined when there is none or it is not a node id. */
 async function readKept(file: string): Promise<string | undefined> {
-  const text = await readFile(file, "utf8").catch(() => undefined);
+  return keptId(await readFile(file, "utf8").catch(() => undefined));
+}
+
+/** The node id in a kept file's text, or undefined when the text holds none. */
+function keptId(text: string | undefined): string | undefined {
   const id = text?.trim();
   return id !== undefined && NODE_ID.test(id) ? id : undefined;
+}
+
+/** How many times, and how far apart, a start reads a node id file another start has made empty. */
+const WRITTEN_READS = 40;
+const WRITTEN_READ_GAP_MS = 25;
+
+/**
+ * The id another start writes into `file`. Its exclusive create makes the file empty and its write
+ * fills it a moment later, so an empty file is read again, for up to a second, until the id is in.
+ * A file that stays empty, or holds no node id, gives undefined.
+ */
+async function readWritten(file: string): Promise<string | undefined> {
+  for (let read = 1; ; read++) {
+    const text = await readFile(file, "utf8").catch(() => undefined);
+    // Stryker disable next-line ConditionalExpression: text read again later gives the same id
+    if (text !== "" || read === WRITTEN_READS) return keptId(text);
+    await sleep(WRITTEN_READ_GAP_MS);
+  }
 }
 
 /**

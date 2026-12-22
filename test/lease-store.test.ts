@@ -23,9 +23,9 @@ import {
   TEST_DATABASES,
   testStorage,
   type TestStorage,
-} from "./databases.js";
-import { cleanUp, makeProject } from "./helpers.js";
-import { MemoryStore } from "./memory-store.js";
+} from "./_helpers/databases.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
 
 const stores: Store[] = [];
 

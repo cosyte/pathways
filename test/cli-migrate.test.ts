@@ -24,8 +24,8 @@ import {
 } from "../src/storage/schema.js";
 import { Store, type AuditEntry } from "../src/storage/store.js";
 import { VERSION } from "../src/version.js";
-import { MEMORY_STORE_FILE } from "./extension-helpers.js";
-import { ADT_A01, cleanUp, dropFile, makeProject } from "./helpers.js";
+import { MEMORY_STORE_FILE } from "./_helpers/extension-helpers.js";
+import { ADT_A01, cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

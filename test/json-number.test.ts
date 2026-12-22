@@ -7,6 +7,7 @@
 import { inspect } from "node:util";
 
 import fc from "fast-check";
+import { assertProperty } from "@cosyte/test-utils";
 import { describe, expect, it } from "vitest";
 
 import { decode, exactNumber, summarize } from "../src/engine/worker-entry.js";
@@ -136,7 +137,8 @@ async function newRead(text: string): Promise<Read> {
 
 describe("the exact-number check, against the old one", () => {
   it("agrees on every JSON number literal and the value it parses to", () => {
-    fc.assert(
+    assertProperty(
+      "agrees on every JSON number literal and the value it parses to",
       fc.property(numberLiteral, (literal) => {
         const value = Number(literal);
         expect(exactNumber(literal, value)).toBe(oldExact(literal, value));
@@ -146,7 +148,8 @@ describe("the exact-number check, against the old one", () => {
   });
 
   it("agrees on any text near the grammar and any double", () => {
-    fc.assert(
+    assertProperty(
+      "agrees on any text near the grammar and any double",
       fc.property(fc.oneof(nearLiteral, numberLiteral), fc.double(), (literal, value) => {
         expect(exactNumber(literal, value)).toBe(oldExact(literal, value));
       }),

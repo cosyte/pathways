@@ -12,8 +12,8 @@ import {
   type TcpSourceOptions,
 } from "../src/connectors/tcp.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
-import { OPENSSL, TLS_TESTS } from "./mllp-helpers.js";
-import { makeCertificates, removeCertificates, type Certificates } from "./net-helpers.js";
+import { OPENSSL, TLS_TESTS } from "./_helpers/mllp-helpers.js";
+import { makeCertificates, removeCertificates, type Certificates } from "./_helpers/net-helpers.js";
 
 const sources: TcpSource[] = [];
 
@@ -25,7 +25,7 @@ const hex = (text: string): Buffer => Buffer.from(text, "hex");
 const text = (value: string): Buffer => Buffer.from(value, "latin1");
 
 /** Synthetic order lines: no real patient, no real identifier. */
-const ORDER = (n: number): string => `ORDER|SYNTH-${String(n).padStart(4, "0")}|TEST PANEL`;
+const ORDER = (n: number): string => `ORDER|SYN-${String(n).padStart(4, "0")}|TEST PANEL`;
 
 interface Received {
   readonly body: string;

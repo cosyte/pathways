@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { HttpDestination, type HttpDestinationOptions } from "../src/connectors/http.js";
 import { RedirectHeld, RetryableError } from "../src/connectors/http-core.js";
 import { DeliveryRejected } from "../src/connectors/types.js";
-import { ADT_A01 } from "./helpers.js";
+import { ADT_A01 } from "./_helpers/helpers.js";
 import {
   CLOSED_PORT,
   makeCertificates,
@@ -15,7 +15,7 @@ import {
   status,
   type Certificates,
   type Receiver,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 let certs: Certificates;
 beforeAll(() => {

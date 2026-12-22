@@ -17,7 +17,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { run } from "../src/cli.js";
 import { expectedName } from "../src/testing/run-tests.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 interface CorpusEntry {
   readonly id: string;
@@ -46,10 +46,8 @@ afterAll(cleanUp);
 
 /** The starter's kind of edit, on HL7 v2: address the message to another facility. */
 const EDIT_HL7 = [
-  "export default (msg: { setField(path: string, value: string): void }) => {",
-  '  msg.setField("MSH.5", "LAB");',
-  "  return msg;",
-  "};",
+  "export default (msg: { withField(path: string, value: string): unknown }) =>",
+  '  msg.withField("MSH.5", "LAB");',
   "",
 ].join("\n");
 

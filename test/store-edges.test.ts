@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import SqliteDatabase from "better-sqlite3";
 
 import { Store } from "../src/storage/store.js";
-import { cleanUp, makeProject } from "./helpers.js";
+import { cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const stores: Store[] = [];
 afterEach(async () => {

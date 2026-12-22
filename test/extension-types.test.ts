@@ -24,7 +24,7 @@ import {
   type StoreFactory,
   type TransformFailureKind,
 } from "../src/index.js";
-import { MemoryStore } from "./memory-store.js";
+import { MemoryStore } from "./_helpers/memory-store.js";
 
 // --- Extensions, written as a user would write them -----------------------------------------------
 

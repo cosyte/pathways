@@ -16,9 +16,9 @@ import {
   LISTEN_SOURCE,
   POLL_SOURCE,
   RECORD_HOOK,
-} from "./extension-helpers.js";
-import { captureLogger, cleanUp, makeProject, type LogEvent } from "./helpers.js";
-import { receiver, status, type Receiver } from "./net-helpers.js";
+} from "./_helpers/extension-helpers.js";
+import { captureLogger, cleanUp, makeProject, type LogEvent } from "./_helpers/helpers.js";
+import { receiver, status, type Receiver } from "./_helpers/net-helpers.js";
 
 const engines: Engine[] = [];
 const stores: MessageStore[] = [];

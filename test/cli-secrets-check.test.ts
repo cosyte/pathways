@@ -3,11 +3,11 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { EXIT, run } from "../src/cli.js";
-import { outputs } from "./docs-helpers.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
-import { built } from "./secret-vault.js";
+import { outputs } from "./_helpers/docs-helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
+import { built } from "./_helpers/secret-vault.js";
 
-const VAULT = fileURLToPath(new URL("./secret-vault.ts", import.meta.url));
+const VAULT = fileURLToPath(new URL("./_helpers/secret-vault.ts", import.meta.url));
 
 // Every value here is synthetic and plainly fake. Each is long and shares no word with the output,
 // so the redaction test can look for any piece of it in what the command printed and logged.

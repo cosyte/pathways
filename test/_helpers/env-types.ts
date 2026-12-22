@@ -3,11 +3,12 @@
  * run. Each line under a `@ts-expect-error` is a way to read a variable around engineVariable and
  * ENGINE_VARIABLES; if the type checker ever lets one compile, the directive is unused and the
  * typecheck fails. The lint rule in eslint.config.js refuses the same code by its syntax, and
- * test/env-access-cases.ts holds those cases; here the types refuse it whatever it is called.
+ * test/_helpers/env-access-cases.ts holds those cases; here the types refuse it whatever it is
+ * called.
  */
 
-import type { SecretSource } from "../src/config/schema.js";
-import { readEnv } from "../src/connectors/endpoint.js";
+import type { SecretSource } from "../../src/config/schema.js";
+import { readEnv } from "../../src/connectors/endpoint.js";
 import {
   configuredName,
   configuredVariable,
@@ -15,9 +16,9 @@ import {
   engineVariable,
   type Env,
   processEnv,
-} from "../src/env.js";
-import { readEnvSecret } from "../src/secrets/provider.js";
-import { secretsOf } from "../src/secrets/resolve.js";
+} from "../../src/env.js";
+import { readEnvSecret } from "../../src/secrets/provider.js";
+import { secretsOf } from "../../src/secrets/resolve.js";
 
 /** The reviewers' cases, each refused by the type checker. */
 export function refused(env: Env, io: { readonly env: Env }): readonly unknown[] {

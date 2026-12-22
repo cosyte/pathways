@@ -304,7 +304,7 @@ export class TcpSource implements SourceConnector {
       socket,
       decoder: new FrameDecoder(framing, maxMessageSize),
       facts: {
-        /* v8 ignore next: a connection just accepted has the address it came from */
+        /* v8 ignore next -- a connection just accepted has the address it came from */
         ...(socket.remoteAddress === undefined ? {} : { remoteAddress: socket.remoteAddress }),
         ...(subject === undefined ? {} : { tlsPeerSubject: subject }),
       },

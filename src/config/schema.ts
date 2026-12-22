@@ -40,7 +40,8 @@ export { FORMATS };
  * - `ccda`: a C-CDA document, parsed with `@cosyte/ccda`;
  * - `json`: any JSON, as `JSON.parse` reads it;
  * - `text`: the body as a string, unparsed;
- * - `csv`: delimited or fixed-width lines, as a table of rows.
+ * - `csv`: delimited or fixed-width lines, as a table of rows;
+ * - `xml`: an XML document, parsed.
  *
  * @example
  * ```ts
@@ -1188,7 +1189,7 @@ function httpClientChecks(
   ctx: z.RefinementCtx,
 ): void {
   const url = URL.parse(value.url);
-  /* v8 ignore next: the url refinement above has already passed */
+  /* v8 ignore next -- the url refinement above has already passed */
   if (url === null) return;
   if (url.username !== "" || url.password !== "") {
     ctx.addIssue({
@@ -1871,6 +1872,45 @@ const storagePool = z
   })
   .meta({ description: "The connection pool." });
 
+/**
+ * How Pathways signs in to a PostgreSQL server: `password`, with the login the connection URL holds,
+ * or `entra`, with a Microsoft Entra ID access token as the password.
+ *
+ * @example
+ * ```ts
+ * POSTGRES_AUTH_KINDS.includes("entra"); // true
+ * ```
+ */
+export const POSTGRES_AUTH_KINDS = ["password", "entra"] as const;
+
+/** `auth:` in a database server block, which only a `postgres` block may set. */
+const postgresAuth = envable(
+  // Stryker disable ObjectLiteral,StringLiteral: hover text, built once as the module loads
+  z.enum(POSTGRES_AUTH_KINDS).meta({
+    description:
+      "PostgreSQL only. How the engine signs in: password, with the login the URL holds, or entra, with a Microsoft Entra ID access token from Azure's default chain (a managed identity, with AZURE_CLIENT_ID naming a user-assigned one) as the password, for the user the URL names and no password in it. Default password.",
+  }),
+).optional();
+// Stryker restore ObjectLiteral,StringLiteral
+
+/** `auth:` belongs to a `postgres` block: the other servers sign in with the login the URL holds. */
+function authOnPostgresOnly(
+  value: {
+    readonly mysql?: { readonly auth?: unknown } | undefined;
+    readonly sqlserver?: { readonly auth?: unknown } | undefined;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  for (const kind of ["mysql", "sqlserver"] as const) {
+    if (value[kind]?.auth === undefined) continue;
+    ctx.addIssue({
+      code: "custom",
+      path: [kind, "auth"],
+      message: "is for PostgreSQL only; this server signs in with the login its URL holds",
+    });
+  }
+}
+
 /** A database server: PostgreSQL, MySQL or MariaDB, or SQL Server. */
 const serverStorage = restate(
   z
@@ -1887,6 +1927,7 @@ const serverStorage = restate(
       connectTimeout: duration(
         "How long connecting may take: a duration such as 10s, or a number of milliseconds. Default 10s.",
       ).optional(),
+      auth: postgresAuth,
     })
     .superRefine((value, ctx) =>
       tlsOrPlaintext(
@@ -2421,7 +2462,8 @@ const storage = restate(
         });
       }
     })
-    .superRefine(optionsWithModule),
+    .superRefine(optionsWithModule)
+    .superRefine(authOnPostgresOnly),
   (json) => {
     json["dependencies"] = { options: ["module"] };
     json.if = { required: ["kind"] };
@@ -4795,7 +4837,22 @@ export interface ServerStorage {
   };
   /** How long connecting may take, in milliseconds. */
   readonly connectTimeoutMs: number;
+  /**
+   * PostgreSQL only: `entra` signs in with a Microsoft Entra ID access token as the password, for
+   * the user the URL names. Undefined, or `password`, signs in with the login the URL holds.
+   */
+  readonly auth?: PostgresAuth | undefined;
 }
+
+/**
+ * How Pathways signs in to a PostgreSQL server: one of {@link POSTGRES_AUTH_KINDS}.
+ *
+ * @example
+ * ```ts
+ * const auth: PostgresAuth = "entra";
+ * ```
+ */
+export type PostgresAuth = (typeof POSTGRES_AUTH_KINDS)[number];
 
 /**
  * A database the built-in store opens itself: SQLite, or a database server.

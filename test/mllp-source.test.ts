@@ -16,9 +16,9 @@ import {
   joinedResults,
   SECOND_HEADER_BEHIND,
   SECOND_HEADER_JOINED,
-} from "./helpers.js";
-import { errOf, exchange, msaOf, OPENSSL, TLS_TESTS } from "./mllp-helpers.js";
-import { makeCertificates, removeCertificates, type Certificates } from "./net-helpers.js";
+} from "./_helpers/helpers.js";
+import { errOf, exchange, msaOf, OPENSSL, TLS_TESTS } from "./_helpers/mllp-helpers.js";
+import { makeCertificates, removeCertificates, type Certificates } from "./_helpers/net-helpers.js";
 
 const sources: MllpSource[] = [];
 
@@ -180,7 +180,7 @@ describe("MllpSource", () => {
   );
 
   it.each([
-    ["not an HL7 message", "NO_MSH_SEGMENT", "", "100"],
+    ["not an HL7 message", "HL7_NO_MSH_SEGMENT", "", "100"],
     [
       "MSH|^~\\&|SYNTH|TESTFAC|LAB|TESTFAC|20261107120000||ADT^A01||P|2.5.1\rPID|1\r",
       "NO_CONTROL_ID",
@@ -188,7 +188,7 @@ describe("MllpSource", () => {
       "101",
     ],
     [ADT_A01 + ADT_A08, "MULTIPLE_MESSAGES", "MSG00001", "100"],
-    [`FHS|^~\\&\rBHS|^~\\&\r${ADT_A01}`, "NO_MSH_SEGMENT", "", "100"],
+    [`FHS|^~\\&\rBHS|^~\\&\r${ADT_A01}`, "HL7_NO_MSH_SEGMENT", "", "100"],
   ])(
     "stores a message with no usable header as failed and answers AR (%#: %s)",
     async (message, problem, controlId, condition) => {

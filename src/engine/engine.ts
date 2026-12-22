@@ -1856,7 +1856,7 @@ export class Engine {
           ? {
               status: "unknown",
               source: source(name),
-              /* v8 ignore next: a channel not started yet, or stopped with the engine, runs by default */
+              /* v8 ignore next -- a channel not started yet, or stopped with the engine, runs by default */
               state: states[name] ?? "running",
               ...this.transformHealth(name),
               ...this.passCounts(name),
@@ -1864,7 +1864,7 @@ export class Engine {
           : {
               status: channelStatus(read.messages, read.deliveries),
               source: source(name),
-              /* v8 ignore next: as above */
+              /* v8 ignore next -- as above */
               state: states[name] ?? "running",
               messages: read.messages,
               deliveries: read.deliveries,
@@ -2149,7 +2149,7 @@ export class Engine {
    */
   private pollBeside(channel: RunningChannel): void {
     const schedule = this.schedule;
-    /* v8 ignore next: only run() schedules, and it sets the schedule first */
+    /* v8 ignore next -- only run() schedules, and it sets the schedule first */
     if (schedule === undefined) return;
     channel.nextPollAt = Number.POSITIVE_INFINITY;
     this.poll(channel).then(
@@ -2418,7 +2418,7 @@ export class Engine {
       // Read here, in the engine's process, as at start, so a worker never sees the environment.
       config = resolveTransformConfig(projectConfig, next, this.env);
     } catch (error) {
-      /* v8 ignore next: resolveTransformConfig throws only ConfigError */
+      /* v8 ignore next -- resolveTransformConfig throws only ConfigError */
       if (!(error instanceof ConfigError)) throw error;
       return { channel: name, refused: "invalid-config" };
     }
@@ -2428,7 +2428,7 @@ export class Engine {
       await worker.start();
     } catch (error) {
       await worker.stop();
-      /* v8 ignore next: start rejects only with TransformLoadError */
+      /* v8 ignore next -- start rejects only with TransformLoadError */
       if (!(error instanceof TransformLoadError)) throw error;
       return { channel: name, refused: "transform-load-failed", failure: error.failure.name };
     }
@@ -2542,7 +2542,7 @@ export class Engine {
    */
   private async markDryRun(deliveryId: number): Promise<void> {
     const { store } = this.options;
-    /* v8 ignore next 3: start refuses a store without markDryRun when a destination runs dry */
+    /* v8 ignore next -- start refuses a store without markDryRun when a destination runs dry */
     if (store.markDryRun === undefined) {
       throw new ConfigError(["the store has no markDryRun to record a dry run"]);
     }
@@ -3030,7 +3030,7 @@ export class Engine {
           context: { messageId: next.id, attempt: 1, source, meta: {} },
         });
       } catch (error) {
-        /* v8 ignore next: run rejects only with TransformLoadError */
+        /* v8 ignore next -- run rejects only with TransformLoadError */
         if (!(error instanceof TransformLoadError)) throw error;
         // A replacement worker would not start: its transform, or its onStart, failed to load. The
         // message keeps its facts, and waits for a reload.

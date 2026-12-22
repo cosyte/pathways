@@ -1,9 +1,9 @@
-// The in-memory store of test/memory-store.ts with the lease methods a custom store may add, written
-// as a user would add them: a lease row per name, its expiry judged by one clock (here this
-// process's, standing in for a database's), and each fenced write refused with LeaseLostError when
-// the epoch it carries is no longer the lease's. Every store this module makes shares the lease rows,
-// as engines on one database share its table, so two `pathways start` runs in one test process
-// contend for one lease.
+// The in-memory store of test/_helpers/memory-store.ts with the lease methods a custom store may
+// add, written as a user would add them: a lease row per name, its expiry judged by one clock (here
+// this process's, standing in for a database's), and each fenced write refused with LeaseLostError
+// when the epoch it carries is no longer the lease's. Every store this module makes shares the
+// lease rows, as engines on one database share its table, so two `pathways start` runs in one test
+// process contend for one lease.
 import {
   LeaseLostError,
   type LeaseClaim,
@@ -11,7 +11,7 @@ import {
   type LeaseHolder,
   type SendStart,
   type StoreFactory,
-} from "../src/index.js";
+} from "../../src/index.js";
 import { MemoryStore } from "./memory-store.js";
 
 interface LeaseRow {

@@ -269,10 +269,7 @@ function engineSection(bin, quick) {
 /** The channel's transform as the worker would load it from the TypeScript in bench/engine.mjs. */
 function transformOf(channel) {
   if (channel.transform === TRANSFORMS.hl7Address) {
-    return (msg) => {
-      msg.setField("MSH.5", "LAB");
-      return msg;
-    };
+    return (msg) => msg.withField("MSH.5", "LAB");
   }
   return (message) => [message];
 }

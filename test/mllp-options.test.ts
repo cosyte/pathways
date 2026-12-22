@@ -33,15 +33,15 @@ import { secretUses } from "../src/secrets/sources.js";
 import { Engine } from "../src/engine/engine.js";
 import { Store } from "../src/storage/store.js";
 import { configuredName } from "../src/env.js";
-import { ADT_A01, captureLogger, cleanUp, LAB_TRANSFORM, makeProject } from "./helpers.js";
-import { exchange, msaOf, OPENSSL, TLS_TESTS } from "./mllp-helpers.js";
+import { ADT_A01, captureLogger, cleanUp, LAB_TRANSFORM, makeProject } from "./_helpers/helpers.js";
+import { exchange, msaOf, OPENSSL, TLS_TESTS } from "./_helpers/mllp-helpers.js";
 import {
   makeCertificates,
   onPickedPorts,
   removeCertificates,
   sourceListening,
   type Certificates,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 const sources: MllpSource[] = [];
 

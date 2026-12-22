@@ -12,7 +12,7 @@ name: SFTP
 # with the other examples beside it.
 #
 # Its own workflow, beside ci.yml rather than inside it, so it never changes the contexts the shared
-# `ci` job reports and never adds to its time. No ruleset requires it yet; its context is `sftp`.
+# `ci` job reports and never adds to its time. Its context is `sftp`; never rename the job.
 #
 # The server is the runner image's own OpenSSH package, not a container: sshd runs as the runner's
 # user on a free port, so no image or root is needed. Its version is printed in the log.
@@ -41,7 +41,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: pnpm

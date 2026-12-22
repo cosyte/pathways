@@ -151,7 +151,7 @@ export interface TransformFailedEvent extends LifecycleEventBase {
   readonly kind: TransformFailureKind;
   /** The error's name, such as `TypeError`. */
   readonly name: string;
-  /** The error's code, when it has one, such as a parser's `NO_MSH_SEGMENT`. */
+  /** The error's code, when it has one, such as a parser's `HL7_NO_MSH_SEGMENT`. */
   readonly code: string | undefined;
   /** Where in the transform it was thrown, as `file:line:column`, when it was. */
   readonly where: string | undefined;

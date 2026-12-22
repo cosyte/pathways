@@ -20,9 +20,14 @@ import {
 import { replayMessages } from "../src/operator/actions.js";
 import { AuditLog } from "../src/operator/audit.js";
 import { Store, type MessageStore } from "../src/storage/store.js";
-import { freshBench, LIST_DESTINATION, POLL_SOURCE, RECORD_HOOK } from "./extension-helpers.js";
-import { captureLogger, cleanUp, makeProject, type LogEvent } from "./helpers.js";
-import { receiver, type Receiver } from "./net-helpers.js";
+import {
+  freshBench,
+  LIST_DESTINATION,
+  POLL_SOURCE,
+  RECORD_HOOK,
+} from "./_helpers/extension-helpers.js";
+import { captureLogger, cleanUp, makeProject, type LogEvent } from "./_helpers/helpers.js";
+import { receiver, type Receiver } from "./_helpers/net-helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

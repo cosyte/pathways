@@ -13,7 +13,7 @@ import {
   pickPorts,
   PortTaken,
   sourceListening,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 const servers: Server[] = [];
 afterEach(async () => {

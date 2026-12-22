@@ -57,14 +57,15 @@ npx pathways start
 The key is `postgres`, `mysql` (for MySQL and MariaDB) or `sqlserver`, and the settings are the same
 for each:
 
-| Setting            | Default                          | What it does                                                                                                                      |
-| ------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `url`              | `{ env: PATHWAYS_DATABASE_URL }` | where the connection URL is read: an environment variable, a file, or a secret store                                              |
-| `tls`              | required, unless `plaintext`     | `{}` verifies the server against Node.js's built-in roots; `ca` trusts your own CA; `cert` and `key` present a client certificate |
-| `plaintext`        | `false`                          | `true` connects without TLS                                                                                                       |
-| `pool.max`         | `10`                             | the most connections the pool opens                                                                                               |
-| `pool.idleTimeout` | `30s`                            | how long an idle connection stays open                                                                                            |
-| `connectTimeout`   | `10s`                            | how long connecting may take                                                                                                      |
+| Setting            | Default                          | What it does                                                                                                                                            |
+| ------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`              | `{ env: PATHWAYS_DATABASE_URL }` | where the connection URL is read: an environment variable, a file, or a secret store                                                                    |
+| `tls`              | required, unless `plaintext`     | `{}` verifies the server against Node.js's built-in roots; `ca` trusts your own CA; `cert` and `key` present a client certificate                       |
+| `plaintext`        | `false`                          | `true` connects without TLS                                                                                                                             |
+| `pool.max`         | `10`                             | the most connections the pool opens                                                                                                                     |
+| `pool.idleTimeout` | `30s`                            | how long an idle connection stays open                                                                                                                  |
+| `connectTimeout`   | `10s`                            | how long connecting may take                                                                                                                            |
+| `auth`             | `password`                       | PostgreSQL only: `entra` signs in with a Microsoft Entra ID access token; see [PostgreSQL with Microsoft Entra ID](#postgresql-with-microsoft-entra-id) |
 
 The URL holds the password, so it is read at start and never goes in the YAML: from an environment
 variable, or as `{ file: path }` or `{ secret: { provider, name } }` (see
@@ -75,6 +76,47 @@ with `ssl` options is refused, and a MySQL or SQL Server URL with any options af
 
 Errors about the database name the setting at fault and the driver's error code, never the URL, the
 server or the login.
+
+### PostgreSQL with Microsoft Entra ID
+
+Azure Database for PostgreSQL can take a Microsoft Entra ID access token in place of a password. With
+`auth: entra`, Pathways asks for one as the managed identity it runs as and signs in with it, so no
+database password exists:
+
+```yaml title="pathways.yaml"
+storage:
+  postgres:
+    url: { env: PATHWAYS_DATABASE_URL }
+    tls: {}
+    auth: entra
+```
+
+- The URL names the database user and holds no password:
+  `postgres://<database_user>@<host>:5432/pathways`. The database user is the role the identity signs
+  in as, which for a managed identity made an Entra administrator is the identity's name. A URL with a
+  password is refused.
+- The token comes from Azure's default chain in `@azure/identity` (`DefaultAzureCredential`): a
+  managed identity, a workload identity, or the environment. For a user-assigned managed identity, set
+  `AZURE_CLIENT_ID` to its client id. The Docker image carries `@azure/identity`; elsewhere, install it
+  in the project.
+- Each new connection signs in with a token for the scope
+  `https://ossrdbms-aad.database.windows.net/.default`. A token is reused until 5 minutes before it
+  expires, then asked for again, so a pool that opens connections for days never sends an expired
+  one. A connection already open stays open when its token expires: the server checks the token at
+  sign-in only.
+- `pathways migrate` signs in the same way as `pathways start`, from the same block.
+- No token is written to a log, an error, or the output of a command. When none can be had, the
+  connection fails with the code `ERR_PATHWAYS_ENTRA_TOKEN`, and `pathways start` says
+  `the database could not be opened (ERR_PATHWAYS_ENTRA_TOKEN)`.
+
+`auth` may be [read from the environment](./configuration-reference.md#settings-from-the-environment),
+such as `auth: { env: PATHWAYS_DATABASE_AUTH, default: password }`, so one file serves a deployment
+that signs in with a password and one that does not. `auth: password`, the default, signs in with
+the login the URL holds, as before.
+
+Our Terraform module for Azure, `cosyte/terraform-azurerm-pathways`, gives these names: its
+`postgres.database_user` output is the database user, and its identity's `client_id` is the value
+for `AZURE_CLIENT_ID`.
 
 ### MySQL and MariaDB: prepared statements
 

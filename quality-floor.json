@@ -1,0 +1,12 @@
+{
+  "packages": {
+    ".": {
+      "coverage": {
+        "lines": 99,
+        "branches": 99,
+        "functions": 100,
+        "statements": 99
+      }
+    }
+  }
+}

@@ -104,7 +104,8 @@ and `seq`, as above. See
 
 A message the source can take but not read (an HL7 v2 message with no usable MSH header, say) is
 stored, marked failed, and answered `AR`, so it is kept for an operator rather than lost or retried
-forever. A message that repeats an earlier one's sender and control ID is processed as usual and
+forever. A message damaged in transit (the MLLP framing discarded some of its bytes) is stored and
+marked failed the same way, but answered `AE`, so the sender sends it again. A message that repeats an earlier one's sender and control ID is processed as usual and
 flagged as a possible duplicate, never dropped: dropping it would lose a message the sender meant to
 send twice.
 

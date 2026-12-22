@@ -135,7 +135,7 @@ export function controlAddress(root: string, system: ControlSystem = {}): Contro
   }
   const hash = createHash("sha256").update(full).digest("hex").slice(0, 16);
   if (platform === "win32") return { dir: undefined, path: `\\\\.\\pipe\\pathways-${hash}` };
-  /* v8 ignore next: every Unix system has a uid */
+  /* v8 ignore next -- every Unix system has a uid */
   const uid = system.uid ?? process.getuid?.() ?? 0;
   const limit = SOCKET_PATH_LIMIT[platform] ?? DEFAULT_SOCKET_PATH_LIMIT;
   const runtime = system.runtimeDir ?? engineVariable("XDG_RUNTIME_DIR");
@@ -161,7 +161,7 @@ function ownFolder(dir: string): void {
   try {
     mkdirSync(dir, { mode: 0o700 });
   } catch (error) {
-    /* v8 ignore next: a folder that cannot be made is reported by its code */
+    /* v8 ignore next -- a folder that cannot be made is reported by its code */
     if ((error as { code?: unknown }).code !== "EEXIST") throw error;
   }
   if (unsafeFolder(lstatSync(dir), process.getuid?.())) throw new ControlError("unsafe-folder");
@@ -200,7 +200,7 @@ export function removeStale(address: ControlAddress): void {
   try {
     unlinkSync(address.path);
   } catch (error) {
-    /* v8 ignore next: only a socket that is not there may stay */
+    /* v8 ignore next -- only a socket that is not there may stay */
     if ((error as { code?: unknown }).code !== "ENOENT") throw error;
   }
 }
@@ -310,13 +310,13 @@ export class ControlServer {
         server.listen(path, resolvePromise);
       });
     } catch (error) {
-      /* v8 ignore start: a socket or pipe another engine made since the probe */
+      /* v8 ignore start -- a socket or pipe another engine made since the probe */
       throw (error as { code?: unknown }).code === "EADDRINUSE"
         ? new ControlError("in-use")
         : error;
       /* v8 ignore stop */
     }
-    /* v8 ignore next: a listening server's errors are its connections', each handled on its own */
+    /* v8 ignore next -- a listening server's errors are its connections', each handled on its own */
     server.on("error", () => undefined);
     this.server = server;
   }
@@ -337,7 +337,7 @@ export class ControlServer {
   private serve(socket: Socket): void {
     this.sockets.add(socket);
     socket.on("close", () => this.sockets.delete(socket));
-    /* v8 ignore next: a client that goes away is no concern of the engine's */
+    /* v8 ignore next -- a client that goes away is no concern of the engine's */
     socket.on("error", () => undefined);
     socket.setTimeout(CONTROL_IDLE_MS, () => socket.destroy());
     let received = Buffer.alloc(0);

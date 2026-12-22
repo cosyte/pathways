@@ -19,15 +19,15 @@ import {
 } from "../src/connectors/smtp.js";
 import { renderTemplate, unknownPlaceholders } from "../src/connectors/smtp-template.js";
 import { DeliveryRejected, type OutgoingMessage } from "../src/connectors/types.js";
-import { ADT_A01 } from "./helpers.js";
-import { OPENSSL, TLS_TESTS } from "./mllp-helpers.js";
+import { ADT_A01 } from "./_helpers/helpers.js";
+import { OPENSSL, TLS_TESTS } from "./_helpers/mllp-helpers.js";
 import {
   CLOSED_PORT,
   makeCertificates,
   removeCertificates,
   type Certificates,
-} from "./net-helpers.js";
-import { startPeer, type Peer, type PeerOptions } from "./smtp-peer.js";
+} from "./_helpers/net-helpers.js";
+import { startPeer, type Peer, type PeerOptions } from "./_helpers/smtp-peer.js";
 
 const peers: Peer[] = [];
 

@@ -347,8 +347,7 @@ export interface DestinationFacts {
  *
  * export default ((msg) => {
  *   if (!msg.is("ADT^A01")) return null;
- *   msg.setField("MSH.5", "LAB");
- *   return msg;
+ *   return msg.withField("MSH.5", "LAB");
  * }) satisfies Transform;
  * ```
  */

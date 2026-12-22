@@ -442,7 +442,7 @@ export class HttpSource implements SourceConnector {
     return {
       method: String(request.method),
       path,
-      /* v8 ignore next: the socket keeps its address until it closes, and the body was just read */
+      /* v8 ignore next -- the socket keeps its address until it closes, and the body was just read */
       ...(remoteAddress === undefined ? {} : { remoteAddress }),
       headers,
     };
@@ -740,7 +740,7 @@ export class HttpDestination implements DestinationConnector {
       });
       request.on("error", (error: Error & { code?: unknown }) => {
         clearTimeout(timer);
-        /* v8 ignore next: Node's request errors (and the timeout's) all carry a code */
+        /* v8 ignore next -- Node's request errors (and the timeout's) all carry a code */
         const code = typeof error.code === "string" ? error.code : "EHTTP";
         reject(transientError(code));
       });

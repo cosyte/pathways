@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadProject } from "../src/config/load.js";
 import { Engine } from "../src/engine/engine.js";
 import { Store } from "../src/storage/store.js";
-import { freshBench, POLL_SOURCE, RECORD_HOOK } from "./extension-helpers.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { freshBench, POLL_SOURCE, RECORD_HOOK } from "./_helpers/extension-helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

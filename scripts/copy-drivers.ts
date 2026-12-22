@@ -1,7 +1,7 @@
-// Copies the database server drivers and the SFTP client, and every package they load, out of a full
-// pnpm install, for the Docker image. They (package.json's peerDependencies) are optional peers, so
-// the image's production install leaves them out; the image carries all of them, so it runs against
-// any database Pathways supports and reads SFTP. They come from the full install that builds the
+// Copies the database server drivers and the SFTP, S3 and Azure Blob clients, and every package they
+// load, out of a full pnpm install, for the Docker image. They (package.json's peerDependencies) are
+// optional peers, so the image's production install leaves them out; the image carries all of them,
+// so it runs against any database Pathways supports and reaches SFTP, S3 and Azure Blob Storage. They come from the full install that builds the
 // image, at exactly the versions the lockfile pins and the tests ran.
 //
 // Usage: node scripts/copy-drivers.ts <from> <to>
@@ -15,12 +15,13 @@ import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * The names of a project's peerDependencies: the database drivers and the SFTP client Pathways
+ * The names of a project's peerDependencies: the database drivers and the file clients Pathways
  * leaves to the project.
  *
  * @example
  * ```ts
- * await driverNames("."); // ["mysql2", "pg", "ssh2", "tarn", "tedious"]
+ * await driverNames(".");
+ * // ["@aws-sdk/client-s3", "@azure/identity", "@azure/storage-blob", "mysql2", "pg", "ssh2", "tarn", "tedious"]
  * ```
  */
 export async function driverNames(project: string): Promise<string[]> {

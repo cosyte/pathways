@@ -32,10 +32,8 @@ import { fileURLToPath } from "node:url";
 export const TRANSFORMS = {
   // The starter's kind of edit: address each message to the lab, and send it on.
   hl7Address: [
-    "export default (msg: { setField(path: string, value: string): void }) => {",
-    '  msg.setField("MSH.5", "LAB");',
-    "  return msg;",
-    "};",
+    "export default (msg: { withField(path: string, value: string): unknown }) =>",
+    '  msg.withField("MSH.5", "LAB");',
     "",
   ].join("\n"),
 };

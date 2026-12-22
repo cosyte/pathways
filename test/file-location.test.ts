@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CLAIMED_DIR, FileDestination, FileSource } from "../src/connectors/file.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
-import { FakeLocation } from "./fake-location.js";
-import { cleanUp, dropFile, makeProject } from "./helpers.js";
+import { FakeLocation } from "./_helpers/fake-location.js";
+import { cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

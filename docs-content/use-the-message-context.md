@@ -100,12 +100,12 @@ import type { Transform } from "@cosyte/pathways";
 
 export default ((msg, ctx) => {
   if (ctx === undefined) return msg;
-  msg.setField("MSH.6", ctx.config.facility);
+  const out = msg.withField("MSH.6", ctx.config.facility);
   if (ctx.source?.kind === "http") {
     const sender = ctx.source.headers["x-sending-facility"];
-    if (sender !== undefined) msg.setField("MSH.4", sender);
+    if (sender !== undefined) return out.withField("MSH.4", sender);
   }
-  return msg;
+  return out;
 }) satisfies Transform;
 ```
 

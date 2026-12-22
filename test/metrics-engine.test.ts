@@ -27,10 +27,17 @@ import {
   testStorage,
   type TestDatabase,
   type TestStorage,
-} from "./databases.js";
-import { ADT_A01, ADT_A08, captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
-import { onPickedPorts, send, sourceListening } from "./net-helpers.js";
-import { parseOpenMetrics } from "./openmetrics.js";
+} from "./_helpers/databases.js";
+import {
+  ADT_A01,
+  ADT_A08,
+  captureLogger,
+  cleanUp,
+  dropFile,
+  makeProject,
+} from "./_helpers/helpers.js";
+import { onPickedPorts, send, sourceListening } from "./_helpers/net-helpers.js";
+import { parseOpenMetrics } from "./_helpers/openmetrics.js";
 
 const TOKEN = "synthetic-token-0123456789abcdef";
 

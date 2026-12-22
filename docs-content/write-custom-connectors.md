@@ -214,8 +214,7 @@ import { parseHL7 } from "@cosyte/hl7";
 import { defaultAckBuilder, type AckBuilder } from "@cosyte/pathways";
 
 export default ((request) => {
-  const ack = parseHL7(Buffer.from(defaultAckBuilder(request)));
-  ack.setField("MSH.3", "PATHWAYS");
+  const ack = parseHL7(Buffer.from(defaultAckBuilder(request))).withField("MSH.3", "PATHWAYS");
   return Buffer.from(ack.toString());
 }) satisfies AckBuilder;
 ```

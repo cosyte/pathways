@@ -28,8 +28,15 @@ import {
   freshDatabase,
   TEST_DATABASES,
   type TestDatabase,
-} from "./databases.js";
-import { ADT_A01, ADT_A08, captureLogger, cleanUp, dropFile, makeProject } from "./helpers.js";
+} from "./_helpers/databases.js";
+import {
+  ADT_A01,
+  ADT_A08,
+  captureLogger,
+  cleanUp,
+  dropFile,
+  makeProject,
+} from "./_helpers/helpers.js";
 
 const open: { close(): Promise<void> }[] = [];
 

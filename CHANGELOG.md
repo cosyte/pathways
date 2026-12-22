@@ -1,5 +1,45 @@
 # @cosyte/pathways
 
+## 0.0.9
+
+### Patch Changes
+
+- 970fe83: A `storage.postgres` block now takes `auth: entra`, which signs in to Azure Database for PostgreSQL with a Microsoft Entra ID access token from Azure's default chain (a managed identity, with `AZURE_CLIENT_ID` naming a user-assigned one) in place of a password, for both `pathways start` and `pathways migrate`.
+
+  The connection URL names the database user and holds no password, such as `postgres://<database_user>@<host>:5432/pathways`. Each new connection signs in with a token for `https://ossrdbms-aad.database.windows.net/.default`, reused until 5 minutes before it expires and then asked for again. No token reaches a log or an error: when none can be had, the connection fails with the code `ERR_PATHWAYS_ENTRA_TOKEN`. It needs the optional peer dependency `@azure/identity`, which the Docker image carries. Without `auth`, or with `auth: password`, a block signs in with the login its URL holds, as before.
+
+## 0.0.8
+
+### Patch Changes
+
+- 5d69112: Two engines started at once in one project with no `node.id` now agree on one node id. The second used to read the id file while the first had made it and not yet written it, and so ran under an id of its own that was never saved.
+- 5d69112: The README now follows the layout every Cosyte package README shares: the package name as its title, four badges (npm version, CI, license, Node), and the sections Why this exists, Status, Install and Usage in that order, with a link to docs.cosyte.com/pathways. Its Status names the release line rather than an exact version.
+
+## 0.0.7
+
+### Patch Changes
+
+- 74f87c1: Pathways now parses with `@cosyte/hl7` 0.2, `@cosyte/fhir` 0.2 and `@cosyte/x12` 0.2, so a parse or write code from HL7 v2 or FHIR carries its library's prefix in logs, stored errors, ACK problems and `pathways test` output: `HL7_NO_MSH_SEGMENT` where it was `NO_MSH_SEGMENT`, `FHIR_MALFORMED_JSON` where it was `MALFORMED_JSON`.
+
+  An HL7 batch's envelope warnings are `HL7_BATCH_COUNT_MISMATCH` and `HL7_BATCH_MISSING_TRAILER`, where they were `BATCH_COUNT_MISMATCH` and `BATCH_MISSING_TRAILER`, and an HL7 v2 output refused for a character its set cannot hold fails with `HL7_ENCODE_UNENCODABLE_CHARACTER`. The default ACK's ERR-3.2 for condition 207 now reads "Application error", the text of HL7 table 0357, where it read "Application internal error". C-CDA and `xml` channels still read with `@cosyte/ccda` 0.1.
+
+  A transform receives the 0.2 models. In an HL7 v2 dot-path a field repetition now counts from 1: `PID.3[1]` is the first identifier, and `PID.3[0]` is refused; a segment occurrence such as `OBX[0]` still counts from 0. `setField` still changes the message in place but is deprecated: `withField` returns a new message, which the transform returns. `XML_GROUP_TABLES` is empty, so `toHl7Xml` takes every structure's groups in `groups`. A FHIR resource is deep-frozen, so an assignment to it throws, and it carries the reader's `warnings`. The starter's transform, the examples and the guides now use `withField`.
+
+  What a caller must change: compare against the prefixed codes; add 1 to every field repetition index in a dot-path your transforms use; build a FHIR resource with `complex`, `list` and `primitive` rather than editing the one a transform receives; pass `groups` to `toHl7Xml` where you read `XML_GROUP_TABLES`; and install `@cosyte/hl7` 0.2 and `@cosyte/fhir` 0.2 where a project imports them beside Pathways.
+
+## 0.0.6
+
+### Patch Changes
+
+- 2b20fac: `pathways --help` and the command reference now list every action `pathways audit --action` takes, adding `batch`, `engine-start`, `engine-stop` and `unclean-shutdown`, which the audit log already recorded and the filter already accepted.
+
+  The doc comment of `Format` now lists `xml`, and the entry point's summary no longer keeps a hand-written list of its value exports.
+
+- d379547: No change in behavior: the coverage comments inside the bundled `pathways` command now carry their reason in one form, written after `--` on the comment itself.
+- ce85579: `VERSION` is now typed `string`, where it was the literal type of the release (`"0.0.5"`), so a caller's own types no longer change with every release; its value is unchanged.
+
+  The package's `homepage` on npm is now its page on the docs site, `https://docs.cosyte.com/pathways`, where it was the GitHub README.
+
 ## 0.0.5
 
 ### Patch Changes

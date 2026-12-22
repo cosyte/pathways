@@ -3,8 +3,12 @@
 // holds the secrets its options give it, so a test needs no cloud store, and notes each provider it
 // builds on a global, where the tests read the calls it was given. Every value is synthetic.
 
-import { fakeSecretProvider, type FakeSecretEntry, type FakeSecretProvider } from "../src/index.js";
-import type { SecretProvider, SecretProviderFactory } from "../src/index.js";
+import {
+  fakeSecretProvider,
+  type FakeSecretEntry,
+  type FakeSecretProvider,
+} from "../../src/index.js";
+import type { SecretProvider, SecretProviderFactory } from "../../src/index.js";
 
 interface VaultOptions {
   /** The secrets it holds, by name. */

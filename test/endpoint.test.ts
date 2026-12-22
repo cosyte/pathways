@@ -17,7 +17,12 @@ import {
 } from "../src/connectors/endpoint.js";
 import { loadClientTls, loadServerTls, serverTlsOptions } from "../src/connectors/tls.js";
 import { configuredName } from "../src/env.js";
-import { makeCertificates, removeCertificates, send, type Certificates } from "./net-helpers.js";
+import {
+  makeCertificates,
+  removeCertificates,
+  send,
+  type Certificates,
+} from "./_helpers/net-helpers.js";
 
 // Wraps the real timingSafeEqual so a test can see that token checks go through it.
 vi.mock("node:crypto", async (importOriginal) => {

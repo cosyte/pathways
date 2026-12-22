@@ -12,7 +12,7 @@ import {
   type FileSourceOptions,
 } from "../src/connectors/file.js";
 import type { MessageSink } from "../src/connectors/types.js";
-import { cleanUp, dropFile, makeProject } from "./helpers.js";
+import { cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
 
 /**
  * `then` runs once, just before the next move whose destination passes `when`, and `after` just

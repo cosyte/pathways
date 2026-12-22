@@ -1,8 +1,8 @@
 /**
  * Keep the README's "In the next release" section to what no release has shipped yet, move what a
- * release shipped up into "What the latest release ships", and name the new version as the one on
- * npm. npm shows the README of the version it serves, so the Version Packages commit has to say what
- * that version holds.
+ * release shipped up into "What the latest release ships", and name the new version's release line
+ * in the Status section. npm shows the README of the version it serves, so the Version Packages
+ * commit has to say what that version holds.
  *
  * Each next-release bullet names the changesets it stands for in an HTML comment,
  * `<!-- changesets: xml-format -->`. The release's `version` script runs `changeset version`, which
@@ -22,8 +22,9 @@
  * - While a bullet stays, each version in the section's lead text becomes the new one ("not in
  *   0.0.3" reads "not in 0.0.4"). Once none stays, the section and its Contents line go: an empty
  *   section says nothing a reader can use, and the next change that needs a bullet adds it back.
- * - Every version the README names as the one on npm ("0.0.3, the version on npm", "0.0.3 is on
- *   npm") becomes the new one, with or without a next-release section.
+ * - The release-line marker (**The `0.0` line.**) names the new version's major and minor, with or
+ *   without a next-release section. The README names no exact version as the one on npm: an exact
+ *   version is stale after the next release.
  * - A README with CRLF line endings is written back with CRLF; one that mixes line endings is
  *   refused.
  *
@@ -49,9 +50,8 @@ const ANY_CHANGESETS = /\s*<!--\s*changesets:\s*[\w\s,-]+?\s*-->/g;
 /** A version as Changesets writes one, prerelease included. */
 const VERSION = /\b\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\b/g;
 
-/** A version the README names as the one on npm, as `release-status.test.ts` reads it. */
-const ON_NPM =
-  /\b\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?=,\s+the\s+version\s+on\s+npm\b|\s+is\s+on\s+npm\b)/g;
+/** The release-line marker, as `release-status.test.ts` reads it: **The `0.0` line.** */
+const LINE_MARKER = /\*\*The `\d+\.\d+`(\s+)line\.\*\*/g;
 
 /** A version Changesets can write, with nothing a replacement could read as a pattern. */
 const USABLE_VERSION = /^[0-9A-Za-z.+-]+$/;
@@ -228,18 +228,22 @@ function rewriteLf(
       reason: `${String(moved.length)} released bullet(s) have no What the latest release ships list to move into`,
     };
   }
-  text = withMoved.replace(ON_NPM, () => version);
+  const line = version.split(".").slice(0, 2).join(".");
+  text = withMoved.replace(
+    LINE_MARKER,
+    (_marker, space: string) => `**The \`${line}\`${space}line.**`,
+  );
   return { ok: true, changed: text !== readme, text, moved: moved.length, kept, narrowed };
 }
 
 /**
  * Move each next-release bullet whose changesets are all consumed, given the ones still pending, up
- * into What the latest release ships, and name `version` as the one on npm.
+ * into What the latest release ships, and name the release line of `version`.
  *
  * @example
  * ```ts
  * const result = rewriteNextRelease(readme, ["xml-format"], "0.0.4");
- * // result.ok && result.text keeps the xml-format bullet and names 0.0.4 as the version on npm
+ * // result.ok && result.text keeps the xml-format bullet and names the 0.0 line
  * ```
  */
 export function rewriteNextRelease(
@@ -305,7 +309,7 @@ export function syncNextRelease(root: string): NextReleaseResult {
       result.narrowed === 0 ? "" : `, ${String(result.narrowed)} naming only pending changesets`;
     return {
       code: 0,
-      message: `sync-next-release: README.md moved ${String(result.moved)} released bullet(s) up; ${String(result.kept)} left${narrowed}; the version lines name ${version}`,
+      message: `sync-next-release: README.md moved ${String(result.moved)} released bullet(s) up; ${String(result.kept)} left${narrowed}; the release line is ${version.split(".").slice(0, 2).join(".")}`,
     };
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code ?? "an unparsable file";

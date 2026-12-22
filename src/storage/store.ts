@@ -2632,7 +2632,7 @@ function doneBefore(eb: MessagesBuilder, cutoff: string): Expression<SqlBool> {
 
 /** A status read back. Retention's `expiring` is never committed, so it is never read. */
 function readStatus(status: StoredStatus): MessageStatus {
-  /* v8 ignore start: retention's transaction deletes every row it marks before it commits */
+  /* v8 ignore start -- retention's transaction deletes every row it marks before it commits */
   if (status === EXPIRING) {
     throw new Error("a message retention was deleting was read");
   }
@@ -3037,7 +3037,7 @@ export class Store implements MessageStore, ContentStore, MetaStore {
             alreadyStored: true,
           };
         }
-        /* v8 ignore next: only a holder deleted between the claim and the lookup leaves neither */
+        /* v8 ignore next -- only a holder deleted between the claim and the lookup leaves neither */
         id = claimed ?? (await this.insertMessage(tx, row(null)));
       }
       await this.insertTags(tx, id, channel, tags);
@@ -3091,7 +3091,7 @@ export class Store implements MessageStore, ContentStore, MetaStore {
       .executeTakeFirst();
     if (row === undefined) return undefined;
     const [summary] = await this.summarize([row]);
-    /* v8 ignore next: summarize returns one summary per row */
+    /* v8 ignore next -- summarize returns one summary per row */
     if (summary === undefined) return undefined;
     return { ...summary, error: row.error };
   }
@@ -3713,7 +3713,7 @@ export class Store implements MessageStore, ContentStore, MetaStore {
         .select(["channel", "status", "generation"])
         .where("id", "=", messageId)
         .executeTakeFirst();
-      /* v8 ignore next: the row was just updated in this transaction */
+      /* v8 ignore next -- the row was just updated in this transaction */
       if (message === undefined) return undefined;
       const deliveries = await tx
         .selectFrom("deliveries")
@@ -3837,7 +3837,7 @@ export class Store implements MessageStore, ContentStore, MetaStore {
         .execute()
         .catch(() => undefined);
     }
-    /* v8 ignore next 2: the row exists after the first round, so the second takes or refuses */
+    /* v8 ignore next -- the row exists after the first round, so the second takes or refuses */
     throw new Error("the lease could not be taken or read");
   }
 
@@ -3935,7 +3935,7 @@ export class Store implements MessageStore, ContentStore, MetaStore {
         );
       if (inserted) return { joined: true };
     }
-    /* v8 ignore next 2: a refused insert means a row exists, which the second round updates or reads */
+    /* v8 ignore next -- a refused insert means a row exists, which the second round updates or reads */
     throw new Error("the node row could not be written or read");
   }
 
@@ -4312,7 +4312,7 @@ export class Store implements MessageStore, ContentStore, MetaStore {
         const [entry] = await this.insertAudit(tx, actor, at, [
           { action: mode, channel: message.channel, messageId, detail: done },
         ]);
-        /* v8 ignore next: insertAudit returns one entry per input */
+        /* v8 ignore next -- insertAudit returns one entry per input */
         if (entry === undefined) throw new Error("the audit entry was not written");
         return { done: true, ...done, entry };
       });
@@ -4365,7 +4365,7 @@ export class Store implements MessageStore, ContentStore, MetaStore {
         const [entry] = await this.insertAudit(tx, actor, at, [
           { action: "clear", channel: message.channel, messageId, detail: done },
         ]);
-        /* v8 ignore next: insertAudit returns one entry per input */
+        /* v8 ignore next -- insertAudit returns one entry per input */
         if (entry === undefined) throw new Error("the audit entry was not written");
         return { done: true, ...done, entry };
       });
@@ -4797,7 +4797,7 @@ export class Store implements MessageStore, ContentStore, MetaStore {
         detail: reason === "not-found" ? {} : { reason },
       },
     ]);
-    /* v8 ignore next: appendAudit returns one entry per input */
+    /* v8 ignore next -- appendAudit returns one entry per input */
     if (entry === undefined) throw new Error("the audit entry was not written");
     return entry;
   }

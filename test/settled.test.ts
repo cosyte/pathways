@@ -23,8 +23,8 @@ import {
   TEST_DATABASES,
   testStorage,
   type TestDatabase,
-} from "./databases.js";
-import { captureLogger, cleanUp, makeProject, type LogEvent } from "./helpers.js";
+} from "./_helpers/databases.js";
+import { captureLogger, cleanUp, makeProject, type LogEvent } from "./_helpers/helpers.js";
 
 const engines: Engine[] = [];
 const stores: Store[] = [];

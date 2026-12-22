@@ -15,6 +15,15 @@ function allowList(): AllowList {
     dobs: new Set(["19700101"]),
     ids: new Set(),
     emailDomains: new Set(),
+    addresses: new Set(),
+    cities: new Set(),
+    zips: new Set(),
+    phones: new Set(),
+    emails: new Set(),
+    fileEmails: new Map(),
+    personNames: new Set(),
+    personNamePrefixes: new Set(),
+    dates: new Set(),
   };
   return allow;
 }

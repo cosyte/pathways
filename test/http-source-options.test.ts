@@ -4,14 +4,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { HttpSource, type HttpSourceOptions } from "../src/connectors/http.js";
 import { HL7_MEDIA_TYPES, hl7MediaType, normalisePath } from "../src/connectors/http-path.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
-import { ADT_A01 } from "./helpers.js";
+import { ADT_A01 } from "./_helpers/helpers.js";
 import {
   makeCertificates,
   removeCertificates,
   send,
   type Answer,
   type Certificates,
-} from "./net-helpers.js";
+} from "./_helpers/net-helpers.js";
 
 // A synthetic sender against each rule of the HTTP source's options: HL7 over HTTP acknowledgements,
 // methods, several paths and a configured response. Every message is the synthetic ADT^A01.
@@ -195,11 +195,11 @@ describe("an HTTP source answering with an HL7 ACK", () => {
     expect(noControlId.body).toContain("101");
 
     expect(sink.received.map((r) => r.options)).toEqual([
-      { failure: "inbound: NO_MSH_SEGMENT" },
+      { failure: "inbound: HL7_NO_MSH_SEGMENT" },
       { failure: "inbound: NO_CONTROL_ID" },
     ]);
     expect(unreadable).toEqual([
-      [1, "NO_MSH_SEGMENT"],
+      [1, "HL7_NO_MSH_SEGMENT"],
       [2, "NO_CONTROL_ID"],
     ]);
   });

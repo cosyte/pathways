@@ -12,7 +12,7 @@ import { decodeKey, generateKey, LocalKeyProvider } from "../src/encryption/keys
 import type { RekeyCounts } from "../src/encryption/rekey.js";
 import { destinationKeys } from "../src/engine/destination-key.js";
 import { Store } from "../src/storage/store.js";
-import { freshBench } from "./extension-helpers.js";
+import { freshBench } from "./_helpers/extension-helpers.js";
 import {
   ADT_A01,
   captureLogger,
@@ -21,7 +21,7 @@ import {
   LAB_TRANSFORM,
   makeProject,
   type LogEvent,
-} from "./helpers.js";
+} from "./_helpers/helpers.js";
 
 afterEach(cleanUp);
 

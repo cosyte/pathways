@@ -40,9 +40,9 @@ import {
   starterProject,
   startEngine,
   titled,
-} from "./docs-helpers.js";
-import { ADT_A01, ADT_A08, FHIR_PATIENT, X12_270 } from "./helpers.js";
-import { onPickedPorts, orTaken } from "./net-helpers.js";
+} from "./_helpers/docs-helpers.js";
+import { ADT_A01, ADT_A08, FHIR_PATIENT, X12_270 } from "./_helpers/helpers.js";
+import { onPickedPorts, orTaken } from "./_helpers/net-helpers.js";
 
 /**
  * The docs.cosyte.com pages in `docs-content/`, held to the code they describe.

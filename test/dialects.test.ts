@@ -13,8 +13,8 @@ import {
   type DriverPackage,
 } from "../src/storage/dialects.js";
 import { StorageError, Store } from "../src/storage/store.js";
-import { serverStorage, URL_ENV } from "./databases.js";
-import { makeCertificates, removeCertificates, type Certificates } from "./net-helpers.js";
+import { serverStorage, URL_ENV } from "./_helpers/databases.js";
+import { makeCertificates, removeCertificates, type Certificates } from "./_helpers/net-helpers.js";
 
 let certs: Certificates | undefined;
 beforeAll(() => {

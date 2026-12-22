@@ -4,7 +4,7 @@
 // ENGINE_VARIABLES; and a secret's variable (configuredVariable, a SecretSource's `env`, readEnv,
 // the env provider's request) is a VariableName: a listed name, or a ConfiguredVariableName, which
 // configuredName makes where a name comes from configuration (test/env-access.test.ts lists those
-// calls). test/env-types.ts holds the type checker to each case. And the lint rule in
+// calls). test/_helpers/env-types.ts holds the type checker to each case. And the lint rule in
 // eslint.config.js refuses `process.env` and the other listed ways to the process's own environment,
 // processEnv() anywhere but bound to an `env`, and a literal where configuration gives a name. Any
 // other route is caught by review, not by a check. test/env-example.test.ts compares the three

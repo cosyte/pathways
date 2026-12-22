@@ -9,7 +9,7 @@ name: Compose
 # host.
 #
 # Its own workflow, beside ci.yml rather than inside it, so it never changes the contexts the shared
-# `ci` job reports. No ruleset requires it yet; its context is `compose`.
+# `ci` job reports. Its context is `compose`; never rename the job.
 
 on:
   push:

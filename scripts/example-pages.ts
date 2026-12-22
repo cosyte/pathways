@@ -204,14 +204,64 @@ export function expectedOutput(readme: string): string | null {
   return null;
 }
 
+/**
+ * The packages an install of this package's tarball provides: its own name, its dependencies, and
+ * its peer dependencies, which the release's samples gate installs beside the tarball.
+ *
+ * @example
+ * ```ts
+ * installedWithTarball(process.cwd()).has("@cosyte/hl7"); // true
+ * ```
+ */
+export function installedWithTarball(root: string): ReadonlySet<string> {
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    readonly name: string;
+    readonly dependencies?: Readonly<Record<string, string>>;
+    readonly peerDependencies?: Readonly<Record<string, string>>;
+  };
+  return new Set([
+    manifest.name,
+    ...Object.keys(manifest.dependencies ?? {}),
+    ...Object.keys(manifest.peerDependencies ?? {}),
+  ]);
+}
+
+/**
+ * The packages a file imports that `installed` does not hold, by package name, in the order they
+ * first appear. Node's built-ins and relative imports are not packages.
+ *
+ * @example
+ * ```ts
+ * importsOutside('import { toFhir } from "@cosyte/transform";\n', new Set(["@cosyte/pathways"]));
+ * // => ["@cosyte/transform"]
+ * ```
+ */
+export function importsOutside(content: string, installed: ReadonlySet<string>): string[] {
+  const outside: string[] = [];
+  for (const [, specifier = ""] of content.matchAll(
+    /^\s*(?:import|export)\b[^"'\n]*?["']([^"']+)["']/gm,
+  )) {
+    if (specifier.startsWith(".") || specifier.startsWith("node:")) continue;
+    const parts = specifier.split("/");
+    const name = specifier.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? "");
+    if (!installed.has(name) && !outside.includes(name)) outside.push(name);
+  }
+  return outside;
+}
+
 /** The opening of a file's fence: its language and its tags. */
-function fenceInfo(path: string): string {
+function fenceInfo(path: string, content: string, installed: ReadonlySet<string>): string {
   const dot = path.lastIndexOf(".");
   const language = (dot === -1 ? undefined : LANGUAGES[path.slice(dot)]) ?? "text";
   const title = `title="${path}"`;
   if (language !== "ts") return `${language} ${title}`;
-  // A transform runs and compiles on the page; a script would do what it does in a terminal.
-  return path.startsWith("channels/") ? `ts runnable ${title}` : `ts ${title} ${SCRIPT_NO_RUN}`;
+  // A script would do what it does in a terminal.
+  if (!path.startsWith("channels/")) return `ts ${title} ${SCRIPT_NO_RUN}`;
+  // A transform runs and compiles on the page, unless it imports a package that an install of this
+  // package does not bring: the release runs every sample against the packed tarball alone.
+  const outside = importsOutside(content, installed);
+  if (outside.length === 0) return `ts runnable ${title}`;
+  return `ts ${title} no-run it imports ${outside.join(" and ")}, which the example's package.json installs; test/examples.test.ts runs it`;
 }
 
 /** The sentence naming an example's messages, folder by folder, or null when it has none. */
@@ -263,10 +313,18 @@ export function generatedPart(root: string, name: string, output: string): strin
   ];
   const messages = messagesLine(root, name);
   if (messages !== null) lines.push(messages, "");
+  const installed = installedWithTarball(root);
   for (const file of shownFiles(root, name)) {
     const content = readFileSync(join(root, "examples", name, file), "utf8").replace(/\n+$/, "");
     const fence = fenceFor(content);
-    lines.push(`### ${file}`, "", `${fence}${fenceInfo(file)}`, content, fence, "");
+    lines.push(
+      `### ${file}`,
+      "",
+      `${fence}${fenceInfo(file, content, installed)}`,
+      content,
+      fence,
+      "",
+    );
   }
   return `${lines.join("\n").replace(/\n+$/, "")}\n`;
 }

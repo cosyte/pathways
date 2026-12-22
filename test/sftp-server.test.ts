@@ -10,8 +10,8 @@ import { CLAIMED_DIR, FileDestination, FileSource } from "../src/connectors/file
 import { fingerprint, KnownHosts } from "../src/connectors/known-hosts.js";
 import { SftpLocation, type SftpOptions } from "../src/connectors/sftp.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
-import { cleanUp } from "./helpers.js";
-import { ed25519KeyPair } from "./ssh-keys.js";
+import { cleanUp } from "./_helpers/helpers.js";
+import { ed25519KeyPair } from "./_helpers/ssh-keys.js";
 import {
   listening,
   runSshd,
@@ -21,10 +21,10 @@ import {
   startSshd,
   stopAllSshd,
   stopSshd,
-} from "./sshd.js";
+} from "./_helpers/sshd.js";
 
 // The SFTP location against OpenSSH's own server, started here on the loopback as this user, with
-// throwaway keys made for the run and synthetic files only (test/sshd.ts). It runs where
+// throwaway keys made for the run and synthetic files only (test/_helpers/sshd.ts). It runs where
 // PATHWAYS_TEST_SSHD names the sshd binary: .github/workflows/sftp.yml sets it. Elsewhere it is
 // skipped, and test/sftp.test.ts runs the same location against a stand-in for the SSH package.
 

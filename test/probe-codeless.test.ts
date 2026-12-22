@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EXIT, run } from "../src/cli.js";
 import { generateKey } from "../src/encryption/keys.js";
 import { askProbe } from "../src/engine/probes.js";
-import { captureLogger, cleanUp, makeProject } from "./helpers.js";
+import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 vi.mock("node:http", async (importOriginal) => {
   const actual = await importOriginal<typeof http>();

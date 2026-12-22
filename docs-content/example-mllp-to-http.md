@@ -112,7 +112,7 @@ Its messages are synthetic, made by `@cosyte/synth`, and are on GitHub with the 
     "test": "pathways test"
   },
   "devDependencies": {
-    "@cosyte/pathways": "^0.0.5"
+    "@cosyte/pathways": "^0.0.9"
   }
 }
 ```
@@ -159,9 +159,7 @@ import type { Transform } from "@cosyte/pathways";
 export default ((msg) => {
   if (!msg.is("ADT^A01") && !msg.is("ADT^A04") && !msg.is("ADT^A08")) return null;
   // MSH-5 and MSH-6 are the receiving application and facility.
-  msg.setField("MSH.5", "EHR");
-  msg.setField("MSH.6", "HOSPITAL");
-  return msg;
+  return msg.withField("MSH.5", "EHR").withField("MSH.6", "HOSPITAL");
 }) satisfies Transform;
 ```
 
