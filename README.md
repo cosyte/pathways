@@ -28,7 +28,6 @@ version is 0.0.x, and a release may still change a key or an API, which its chan
 - [Why this exists](#why-this-exists)
 - [Status](#status)
 - [What the latest release ships](#what-the-latest-release-ships)
-- [In the next release](#in-the-next-release)
 - [Install](#install)
 - [Usage](#usage)
 - [Documentation](#documentation)
@@ -187,32 +186,21 @@ What follows is in the latest release, the one on npm:
   as, in place of a password, for `pathways start` and `pathways migrate`. The URL names the
   database user and holds no password; a token is asked for again before it expires, and none
   reaches a log or an error.
-
----
-
-## In the next release
-
-These are on `main` and land in the next release:
-
 - **A message goes through as soon as it is stored.** A running engine starts a message's transform
   and its deliveries at once, where it used to wait for the next poll, up to `pollInterval` (1
   second by default). Retries, and what another process stored, still go at the poll.
-  <!-- changesets: wake-on-message -->
 - **A refusal from a pipelining mail server is kept.** When a mail server that offers `PIPELINING`
   refuses the sender or every recipient and then closes the connection, the SMTP destination reads
   that refusal: a 5xx is rejected, and a 4xx is retried under its own code. Before, either was
   retried as a lost connection.
-  <!-- changesets: runtime-dependency-updates -->
 - **An MLLP message that was stored is answered, whatever comes behind it.** When a sender puts a
   message and bytes the source cannot read in the same write, the source answers the message before
   it closes the connection. Before, it closed at once, so the sender sent a stored message again. A
   frame with a stray start or end byte inside it is now refused whole in the Docker image too, where
   the part before the byte could be delivered, and is logged as `mllp-frame-refused`.
-  <!-- changesets: mllp-refused-frames -->
 - **The log says when the database stops answering, and when it answers again.** A message the
   database has been storing for 30 seconds is logged as `receive-stalled`, with how many wait, and
   `receive-resumed` follows once it has answered for them all.
-  <!-- changesets: receive-stall-end -->
 
 ---
 

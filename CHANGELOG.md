@@ -1,5 +1,30 @@
 # @cosyte/pathways
 
+## 0.0.10
+
+### Patch Changes
+
+- 91c5f6c: An MLLP source now answers every message it stored before it closes the connection, and refuses whole a frame with a stray start or end byte inside it, instead of storing or delivering a part of it.
+
+  When a whole message and bytes the source cannot read (a frame it refuses, or stray bytes outside a frame) arrived together, the message was stored and the connection closed before its `AA` went out, so the sender sent it again and it was delivered twice. The connection now reads nothing more, answers each message it already took in, then closes. The wait is bounded by `drain.timeout` (30 seconds by default); past it the source closes the connection, starts none of the messages still queued on it, since the sender sends them again, and logs `mllp-closed-unanswered` with how many had no answer. `AA` is still sent only for a message that was stored or, on a channel that stores nothing, that every destination accepted. The same holds for a source that dials out, which also no longer waits for a peer that never closes its side.
+
+  `@cosyte/mllp` moves to 0.2.0, in the Docker image too. Where a frame with a VT (0x0B) or an FS (0x1C) inside it ends cannot be told, so nothing of it is stored, no ACK is sent and the connection closes. The image, on 0.1.14, stored and delivered the part before a stray FS as if it were the whole message, and stored the part after a stray VT as failed, answering `AE`. A new npm install already refused such a frame. Each refusal is logged as `mllp-frame-refused`, with a `code` and a `byteOffset` and never the bytes, and is counted in `pathways_messages_refused_total` with the outcome `rejected`. A sender that keeps sending the same frame is refused each time: the documentation says how to find and correct it.
+
+  What a caller must change: if you run the Docker image, or your lockfile holds `@cosyte/mllp` 0.1.14, check how each sender ends its frames. A frame that ends FS FS CR, FS space CR or FS NUL, in place of FS CR, was accepted and answered before. Now every such frame is refused, with no ACK, so that sender stops working until its end-of-frame setting is corrected to FS CR (`1C 0D`). An alert on failed messages with `inbound: MLLP_TRAILING_BYTES`, on `mllp-unreadable` lines with that problem, or on `mllp-source-error` lines with the code `MLLP_PAYLOAD_CONTAINS_VT` or `MLLP_PAYLOAD_CONTAINS_FS`, watches for `mllp-frame-refused` instead. A stop or a `receiveTimeout` that cuts off a connection with a message unanswered logs `mllp-closed-unanswered`, where the image logged nothing. On the sending side, a delivery whose ACK holds a stray VT is still retried, under the code `MLLP_PAYLOAD_CONTAINS_VT` where it was `ACK_UNREADABLE`. An ACK builder is no longer called with the problem `MLLP_TRAILING_BYTES`, or with `AE` for an `unreadable` message.
+
+- e808f60: The log says when a database stall ends, and misses none. `receive-stalled` now counts the messages the database has not answered for (`waiting`), and is logged again when a message stalls while another already is. `receive-resumed` is new: it is logged once the database has answered for all of them.
+- 7136ec8: The SMTP destination now sends through `nodemailer` 10.6.10, up from 10.4.0, and reads a refusal correctly when the mail server hangs up right after it.
+
+  A server that offers `PIPELINING` gets the sender, the recipients and `DATA` in one go. When it refused the sender or every recipient and then closed the connection in place of answering `DATA`, the delivery was read as a lost connection and retried. It now carries the server's own reply, so a 5xx is rejected (such as `SMTP_RCPT_550`) and a 4xx is retried under its own code (such as `SMTP_RCPT_452`).
+
+  The Docker image also moves to `croner` 11.2.0, `kysely` 0.29.10, `@cosyte/hl7` 0.2.1, `@cosyte/x12` 0.2.1 and `@cosyte/fhir` 0.2.1. The version ranges in `package.json` already admitted these, so a new npm install has them today.
+
+  What a caller must change: with `croner` 11.2.0, a `poll: { cron: ... }` whose stepped range ends outside its field, such as `0 0-24/7 * * *`, is refused when the project loads, where it used to run. End the range at the field's last value, as in `0 0-23/7 * * *`. Two rare forms are still accepted and run on other days: `SUN-SUN` now means Sunday only, where it meant every day, and a day-of-month list that starts with `*`, such as `*,1`, no longer limits the days, so `0 12 *,1 * MON` runs on Mondays only, where it ran every day.
+
+- d2a712d: A running engine takes a message through its transform and on to its destinations as soon as it is stored, where before it waited for the next poll, up to `pollInterval` (1 second by default) later.
+
+  This holds for every source, and for a message one channel hands another. The poll still runs at `pollInterval`: it makes the retries, and finds what another process stored in the same database, such as a replay. Retry times and waits, the order within a channel, and the queries an idle engine makes are as they were. When the database has not answered for a message within 30 seconds, the engine logs `receive-stalled` once, with the channel.
+
 ## 0.0.9
 
 ### Patch Changes
