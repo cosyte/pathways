@@ -344,6 +344,7 @@ const settingsShape = {
     "How long a transform module's onStart may run on each new worker, and its onStop when the worker stops: a duration such as 5s, or a number of milliseconds. Default: the transform timeout.",
   ).optional(),
   pollInterval: duration(
+    // Stryker disable next-line StringLiteral: hover text, built once as the module loads
     "How often a running engine makes a full pass, which makes the retries that are due, polls each source with no poll of its own, reads the stored channel states and takes what other processes stored; a message the engine stores itself does not wait for it: a duration such as 1s, or a number of milliseconds. Default 1s. Engine-wide.",
   ).optional(),
   onStoreFailure: onStoreFailure.optional(),
