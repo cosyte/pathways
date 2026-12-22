@@ -192,7 +192,7 @@ async function receiver(): Promise<Receiver> {
 /** Starts `pathways start` on the project, reading its database URL from `storage`. */
 function start(root: string, storage: TestStorage): ChildProcess {
   const engine = spawn(process.execPath, ["--import", "tsx", BIN, "start", "-C", root], {
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
     env: {
       ...process.env,
       NODE_NO_WARNINGS: "1",
@@ -200,6 +200,8 @@ function start(root: string, storage: TestStorage): ChildProcess {
     },
   });
   engines.add(engine);
+  // An engine that stops by itself says why on stderr, so the test that waits on it shows it.
+  engine.stderr?.pipe(process.stderr, { end: false });
   return engine;
 }
 
@@ -265,7 +267,7 @@ async function drill(database: TestDatabase, moveIds: boolean): Promise<Outcome>
     "test.key": `${generateKey()}\n`,
     "pathways.yaml":
       "encryption:\n  keys: [{ id: test, file: ./test.key }]\n  current: test\n" +
-      "lease:\n  ttl: 3s\npollInterval: 100ms\n" +
+      "lease:\n  ttl: 3s\ndefaults:\n  pollInterval: 100ms\n" +
       (database.kind === "sqlite" ? "" : `storage:\n  ${database.kind}: { plaintext: true }\n`),
     "channels/notes/transform.ts": "export default (text: string): string => text;\n",
     "channels/notes/channel.yaml": `format: text
