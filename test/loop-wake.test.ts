@@ -575,11 +575,16 @@ describe("a message one channel hands another", () => {
     await asleep(h);
     await h.engine.command("stop", "a-target", ACTOR);
     await h.from["feeder"]?.send("SYN-1");
+    await eventually(
+      () => named(h.events, "delivered").length === 1 && h.clock.parkedUntil(AT + HOUR),
+    );
+    const reads = (h.calls["nextDelivery"] ?? 0) + 1;
     await h.from["feeder"]?.send("SYN-2");
     await eventually(
       () => named(h.events, "hand-off-waiting").length === 1 && h.clock.parkedUntil(AT + HOUR),
     );
-    const reads = h.calls["nextDelivery"];
+    // Read once, to be handed over.
+    expect(h.calls["nextDelivery"]).toBe(reads);
     await h.from["feeder"]?.send("SYN-3");
     await eventually(
       () => named(h.events, "transformed").length === 3 && h.clock.parkedUntil(AT + HOUR),
@@ -824,10 +829,7 @@ describe("a store that is slow to take one channel's message", () => {
         limitMs,
       }));
     const first = h.from["adt"]?.send("SYN-SLOW-1");
-    h.clock.now += 29_999;
-    await h.engine.tick();
-    expect(stalls()).toEqual([]);
-    h.clock.now += 1;
+    h.clock.now += 30_000;
     await h.engine.tick();
     await h.engine.tick();
     expect(stalls()).toEqual([stall]);
@@ -835,13 +837,26 @@ describe("a store that is slow to take one channel's message", () => {
     await first;
     // Another, later: not logged while it is young, and then once more.
     const second = h.from["adt"]?.send("SYN-SLOW-2");
+    h.clock.now += 29_999;
     await h.engine.tick();
     expect(stalls()).toEqual([stall]);
-    h.clock.now += 30_000;
+    h.clock.now += 1;
     await h.engine.tick();
     expect(stalls()).toEqual([stall, stall]);
     h.commit("SYN-SLOW-2");
     await second;
+  });
+
+  it("is waited for when the run stops, and its message is delivered", async () => {
+    const h = await slowStore();
+    const { stop, running } = await asleep(h);
+    const slow = h.from["adt"]?.send("SYN-SLOW");
+    stop();
+    await sleep(20);
+    h.commit("SYN-SLOW");
+    await slow;
+    await running;
+    expect(h.to["adt"]?.sent).toEqual(["SYN-SLOW"]);
   });
 
   it("holds up no other channel when a full pass finds a message with no facts", async () => {

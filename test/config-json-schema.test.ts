@@ -69,6 +69,12 @@ describe("the configuration's JSON Schemas", () => {
     expect(typeof schemas.project.description).toBe("string");
   });
 
+  it("say what pollInterval governs, and that a message stored here does not wait for it", () => {
+    const text = JSON.stringify(schemas.project);
+    expect(text).toContain("How often a running engine makes a full pass, which makes the retries");
+    expect(text).toContain("a message the engine stores itself does not wait for it");
+  });
+
   it("cover the settings main holds: resendFlag, retentionInterval and an HTTP resendHeader", () => {
     expect(verdicts("project", "defaults: { resendFlag: false, retentionInterval: 2h }\n")).toEqual(
       { schema: true, zod: true },
