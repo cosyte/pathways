@@ -9,7 +9,7 @@ import { fingerprint, HostKeyError, KnownHosts } from "../src/connectors/known-h
 import { SftpLocation, type SftpOptions } from "../src/connectors/sftp.js";
 import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
 import { fakeServer, fakeSsh2, resetFakeServer, UNREADABLE_KEY } from "./_helpers/fake-ssh2.js";
-import { cleanUp, makeProject } from "./_helpers/helpers.js";
+import { cleanUp, dropFile, makeProject } from "./_helpers/helpers.js";
 
 vi.mock("ssh2", () => fakeSsh2);
 
@@ -107,9 +107,13 @@ const bodies = (stored: Map<string, string>): string[] => [...stored.values()].s
 const names = (count: number): string[] =>
   Array.from({ length: count }, (_, at) => `msg-${String(at).padStart(2, "0")}`);
 
-/** Drops synthetic files into the fake server's `/inbox`, each holding its own name. */
+/**
+ * Drops synthetic files into the fake server's `/inbox`, each holding its own name, and backdated: a
+ * source leaves a file whose time is ahead of its own clock for a later pass, and on Windows the time
+ * a file is given can be a few milliseconds ahead of `Date.now()`.
+ */
 async function drop(files: readonly string[]): Promise<void> {
-  for (const name of files) await writeFile(join(root, "inbox", `${name}.hl7`), name);
+  for (const name of files) await dropFile(join(root, "inbox", `${name}.hl7`), name);
 }
 
 /** The error `work` rejects with. */
@@ -743,8 +747,7 @@ describe("FileSource and FileDestination on SFTP", () => {
   });
 
   it("ends the pass on a drop while walking a subfolder, probing ids, setting aside or taking a marker", async () => {
-    await mkdir(join(root, "inbox", "wards"));
-    await writeFile(join(root, "inbox", "wards", "a.hl7"), "synthetic");
+    await dropFile(join(root, "inbox", "wards", "a.hl7"), "synthetic");
     // The probe renames first, then the claim or the set-aside, then a marker's move.
     const cases: [string, number, Record<string, unknown>][] = [
       ["readdir", 3, {}],

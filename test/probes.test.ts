@@ -1,7 +1,7 @@
 // The probes: /livez and /readyz on the opt-in probe listener (no token, one word, no channel names
 // or counts) and behind the health endpoint's authentication, the engine's liveness and readiness
 // behind them, the identity fields of the health body, and `pathways probe`.
-import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -101,31 +101,64 @@ async function until(check: () => Promise<boolean> | boolean, what: string): Pro
   throw new Error(`timed out waiting for ${what}`);
 }
 
-/** GETs a path over plain HTTP: its status and body, or undefined when nothing answers. */
+/** How long {@link get} waits for an answer: past the 5 seconds the engine gives a storage read. */
+const GET_TIMEOUT_MS = 7_000;
+
+/**
+ * GETs a path over plain HTTP: its status and body, or undefined when nothing listens. Whatever takes
+ * the request and never answers it fails the test, naming the request, rather than hold it: a port
+ * picked for the test can be another listener's by the time it is asked.
+ */
 async function get(
   port: number,
   path: string,
 ): Promise<{ status: number; body: string } | undefined> {
+  const signal = AbortSignal.timeout(GET_TIMEOUT_MS);
   try {
-    const response = await fetch(`http://127.0.0.1:${String(port)}${path}`);
+    const response = await fetch(`http://127.0.0.1:${String(port)}${path}`, { signal });
     return { status: response.status, body: await response.text() };
   } catch {
-    return undefined;
+    if (!signal.aborted) return undefined;
+    throw new Error(
+      `still waiting after ${String(GET_TIMEOUT_MS)} ms for port ${String(port)} to answer GET ${path}`,
+    );
   }
 }
 
-/** Holds a port, as another program would. */
-async function holdPort(): Promise<{ port: number; server: Server }> {
-  // It never answers: a connection it takes stays open until the test ends.
+/** How long {@link ended} waits for a run told to stop. */
+const STOP_TIMEOUT_MS = 10_000;
+
+/** What a run told to stop came to, or a failure saying it is the stop that is still pending. */
+async function ended(run: { readonly done: Promise<Result> }): Promise<Result> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(
+        new Error(`still waiting after ${String(STOP_TIMEOUT_MS)} ms for pathways start to stop`),
+      );
+    }, STOP_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([run.done, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Holds a port, as another program would, until `release` or the end of the test. */
+async function holdPort(): Promise<{ port: number; release: () => Promise<void> }> {
+  // It never answers: a connection it takes stays open until the port is released.
   const sockets: Socket[] = [];
   const server = createServer((socket) => sockets.push(socket));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
-  closers.push(async () => {
+  const release = async (): Promise<void> => {
+    // A server closes only once its connections have, so one still open would hold it for good.
     for (const socket of sockets) socket.destroy();
     await new Promise<void>((resolve) => server.close(() => resolve()));
-  });
-  return { port, server };
+  };
+  closers.push(release);
+  return { port, release };
 }
 
 describe("the probes block", () => {
@@ -654,8 +687,10 @@ describe("the health body on a database that hangs", () => {
 
 describe("pathways start with probes", () => {
   it("answers live while a source cannot listen, not ready, and says who it is in the health body", async () => {
+    // Held before the others are picked: a picked port is free again until the engine binds it, so
+    // the system can hand it to a listener that asks for any port, this one included.
+    const held = await holdPort();
     await onPickedPorts(2, async ([probePort = 0, healthPort = 0]) => {
-      const held = await holdPort();
       const root = await project(
         `probes: { port: ${String(probePort)}, plaintext: true }\nhealth: { port: ${String(healthPort)}, plaintext: true, auth: none }\n`,
         `source:\n  http: { port: ${String(held.port)}, plaintext: true, auth: none }\ndestinations:\n  - file: { dir: ../../data/out }\n`,
@@ -710,7 +745,7 @@ describe("pathways start with probes", () => {
               out: "unavailable\n",
               err: "",
             });
-            await new Promise<void>((resolve) => held.server.close(() => resolve()));
+            await held.release();
             await until(
               async () => (await get(probePort, "/readyz"))?.status === 200,
               "the source to listen",
@@ -723,12 +758,12 @@ describe("pathways start with probes", () => {
           } finally {
             stop.abort();
           }
-          expect((await started.done).code).toBe(EXIT.ok);
+          expect((await ended(started)).code).toBe(EXIT.ok);
           expect(await get(probePort, "/livez")).toBeUndefined();
         },
         async () => {
           stop.abort();
-          return (await started.done).err;
+          return (await ended(started)).err;
         },
       );
     });
