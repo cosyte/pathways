@@ -504,6 +504,33 @@ describe("delivery without TLS", () => {
     );
   });
 
+  it("reads a refusal the same way when the server offers PIPELINING", async () => {
+    const taking = await peer({ pipelining: true });
+    await destination(taking.port).deliver(message());
+    expect(taking.taken).toHaveLength(1);
+    const sender = await peer({ pipelining: true, mail: 553 });
+    expectRejected(await outcome(destination(sender.port).deliver(message())), "SMTP_MAIL_553");
+    const unknown = await peer({ pipelining: true, rcpt: () => 550 });
+    expectRejected(await outcome(destination(unknown.port).deliver(message())), "SMTP_RCPT_550");
+    const full = await peer({ pipelining: true, rcpt: () => 452 });
+    expectRetry(await outcome(destination(full.port).deliver(message())), "SMTP_RCPT_452");
+  });
+
+  it("reads the refusal, not a lost connection, when a pipelining server hangs up at DATA", async () => {
+    const hangUp = { pipelining: true, hangUpAtData: true };
+    const sender = await peer({ ...hangUp, mail: 553 });
+    expectRejected(await outcome(destination(sender.port).deliver(message())), "SMTP_MAIL_553");
+    const unknown = await peer({ ...hangUp, rcpt: () => 550 });
+    expectRejected(await outcome(destination(unknown.port).deliver(message())), "SMTP_RCPT_550");
+    const full = await peer({ ...hangUp, rcpt: () => 452 });
+    expectRetry(await outcome(destination(full.port).deliver(message())), "SMTP_RCPT_452");
+    // Nothing was refused, so the connection is what failed.
+    const gone = await peer(hangUp);
+    const error = await outcome(destination(gone.port).deliver(message()));
+    expect((error as { code?: string }).code).toMatch(/^SMTP_[A-Z]+_(CLOSED|ECONNRESET|EPIPE)$/);
+    expect(error).not.toBeInstanceOf(DeliveryRejected);
+  });
+
   it("retries an RCPT reply that is neither taken nor refused", async () => {
     const odd = await peer({ rcpt: () => 354 });
     expectRetry(await outcome(destination(odd.port).deliver(message())), "SMTP_RCPT_354");

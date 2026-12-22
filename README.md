@@ -198,6 +198,11 @@ These are on `main` and land in the next release:
   and its deliveries at once, where it used to wait for the next poll, up to `pollInterval` (1
   second by default). Retries, and what another process stored, still go at the poll.
   <!-- changesets: wake-on-message -->
+- **A refusal from a pipelining mail server is kept.** When a mail server that offers `PIPELINING`
+  refuses the sender or every recipient and then closes the connection, the SMTP destination reads
+  that refusal: a 5xx is rejected, and a 4xx is retried under its own code. Before, either was
+  retried as a lost connection.
+  <!-- changesets: runtime-dependency-updates -->
 
 ---
 

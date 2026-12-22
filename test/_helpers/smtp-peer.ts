@@ -22,6 +22,10 @@ export interface PeerOptions {
     | undefined;
   /** The SIZE it offers, or undefined to offer none. */
   readonly size?: number | undefined;
+  /** Offer PIPELINING, so the client sends MAIL, RCPT and DATA without waiting for each reply. */
+  readonly pipelining?: boolean;
+  /** Close the connection in place of answering DATA. */
+  readonly hangUpAtData?: boolean;
   /** The reply to EHLO. Default 250. */
   readonly ehlo?: number;
   /** The reply to STARTTLS. Default 220. */
@@ -98,6 +102,7 @@ function converse(start: Socket, options: PeerOptions, taken: Taken[], commands:
   let buffered = "";
   let from = "";
   let to: string[] = [];
+  let named = false;
   let inData = false;
   let data = "";
   let login: "user" | "password" | undefined;
@@ -109,6 +114,7 @@ function converse(start: Socket, options: PeerOptions, taken: Taken[], commands:
     if (options.starttls !== undefined && !secure) lines.push("STARTTLS");
     if (options.auth !== undefined) lines.push(`AUTH ${options.auth.mechanisms.join(" ")}`);
     if (options.size !== undefined) lines.push(`SIZE ${String(options.size)}`);
+    if (options.pipelining === true) lines.push("PIPELINING");
     lines.push("8BITMIME");
     lines.forEach((line, index) => {
       send(`250${index === lines.length - 1 ? " " : "-"}${line}`);
@@ -175,14 +181,20 @@ function converse(start: Socket, options: PeerOptions, taken: Taken[], commands:
       }
       from = /<([^>]*)>/.exec(line)?.[1] ?? "";
       to = [];
+      named = (options.mail ?? 250) < 400;
       send(`${String(options.mail ?? 250)} ok`);
+    } else if (verb === "RCPT" && !named) {
+      send("503 no sender");
     } else if (verb === "RCPT") {
       const address = /<([^>]*)>/.exec(line)?.[1] ?? "";
       const code = options.rcpt?.(address) ?? 250;
       if (code < 400) to.push(address);
       send(`${String(code)} rcpt`);
+    } else if (verb === "DATA" && options.hangUpAtData === true) {
+      socket.end();
     } else if (verb === "DATA") {
-      const code = options.data ?? 354;
+      // Only a pipelining client sends DATA with no recipient taken: refused (RFC 2920 section 3.1).
+      const code = options.data ?? (to.length === 0 ? 554 : 354);
       send(`${String(code)} go on`);
       if (code === 354) {
         inData = true;
