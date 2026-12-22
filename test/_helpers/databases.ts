@@ -165,26 +165,33 @@ export async function testStorage(database: TestDatabase, file: string): Promise
   return { storage, env, url, open: (options) => Store.open(storage, { ...options, env }) };
 }
 
+/**
+ * Drops the database `name` on `database`'s server, with whoever is connected to it, or does nothing
+ * when it is gone already.
+ */
+export async function dropDatabase(database: TestDatabase, name: string): Promise<void> {
+  const db = await admin(database);
+  switch (database.kind) {
+    case "postgres":
+      await sql`drop database if exists ${sql.id(name)} with (force)`.execute(db);
+      break;
+    case "sqlserver":
+      await sql`if db_id(${sql.lit(name)}) is not null alter database ${sql.id(name)} set single_user with rollback immediate`.execute(
+        db,
+      );
+      await sql`drop database if exists ${sql.id(name)}`.execute(db);
+      break;
+    case "mysql":
+    case "sqlite":
+      await sql`drop database if exists ${sql.id(name)}`.execute(db);
+  }
+}
+
 /** Drops every database {@link freshDatabase} made since the last call. Run it after each test. */
 export async function dropDatabases(): Promise<void> {
   for (const { label, name } of created.splice(0)) {
-    const db = admins.get(label);
     const database = TEST_DATABASES.find((candidate) => candidate.label === label);
-    if (db === undefined || database === undefined) continue;
-    switch (database.kind) {
-      case "postgres":
-        await sql`drop database if exists ${sql.id(name)} with (force)`.execute(db);
-        break;
-      case "sqlserver":
-        await sql`alter database ${sql.id(name)} set single_user with rollback immediate`.execute(
-          db,
-        );
-        await sql`drop database ${sql.id(name)}`.execute(db);
-        break;
-      case "mysql":
-      case "sqlite":
-        await sql`drop database if exists ${sql.id(name)}`.execute(db);
-    }
+    if (database !== undefined) await dropDatabase(database, name);
   }
 }
 
