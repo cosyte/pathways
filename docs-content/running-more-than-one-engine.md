@@ -86,7 +86,7 @@ Some state lives in the database rather than in one engine, so a standby that ta
 engine restarted, picks it up:
 
 - **Channel states.** A channel an operator paused or stopped stays so: every engine on the database
-  reads the `channel_states` table at the top of each pass
+  reads the `channel_states` table at the top of each full pass, every `pollInterval`
   ([pause, stop and reload a channel](./pause-stop-and-reload-a-channel.md)).
 - **Nodes.** Each engine, standbys among them, writes a row for its node and a heartbeat by the
   database's clock, so `pathways nodes` lists every engine and shows which one is active

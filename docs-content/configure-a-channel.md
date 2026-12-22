@@ -83,7 +83,7 @@ defaults:
 | `ackTimeout`        | `10s`   | `defaults`, channel, MLLP destination | how long an MLLP destination waits to connect, then for an ACK        |
 | `retention`         | `30d`   | `defaults`, channel                   | how long a done message is kept after its last activity               |
 | `resendFlag`        | `true`  | `defaults`, channel                   | write a marker before each send, so a resend after a crash is flagged |
-| `pollInterval`      | `1s`    | `defaults` only                       | how often the engine looks for new work                               |
+| `pollInterval`      | `1s`    | `defaults` only                       | how often it retries, polls, and takes what other processes stored    |
 | `retentionInterval` | `1h`    | `defaults` only                       | how often a running engine runs retention                             |
 
 A duration is a number of milliseconds or a string such as `500ms`, `5s`, `2m`, `1h` or `30d`. A

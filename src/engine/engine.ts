@@ -132,6 +132,9 @@ export const RETRY_FIRST_MS = DEFAULT_RETRY.firstMs;
  */
 export const RETRY_MAX_MS = DEFAULT_RETRY.maxMs;
 
+/** A message the store has been taking for this long is logged as stalled. */
+const RECEIVE_STALL_MS = 30_000;
+
 /** Liveness allows this long past the poll interval and the longest single step before it says stalled. */
 export const LIVE_GRACE_MS = 60_000;
 
@@ -1023,10 +1026,21 @@ interface RunningChannel {
    */
   readonly facts: Map<number, SourceFacts>;
   /**
-   * Each `sink.receive` under way, settled once its message's facts are set or it failed: a pass that
+   * Each `sink.receive` under way, oldest first, with when it began by the monotonic clock; settled
+   * once its message's facts are set or it failed: a pass that
    * takes a message whose facts are not set yet waits for these before it runs the transform.
    */
-  readonly receiving: Set<Promise<void>>;
+  readonly receiving: Map<Promise<void>, number>;
+  /** Whether the message being stored longest was logged as stalled: once, until it settles. */
+  stalled: boolean;
+  /**
+   * The destinations, by index, whose next delivery waits for a retry, which only a full pass makes:
+   * a pass for messages just stored does not read them, as each read takes the delivery's body. Every
+   * full pass starts it afresh, so it is never older than what a retry, an operator or another
+   * process changed since the last one. One with `rotate` is here only while its target channel is
+   * full, as its new deliveries go ahead of those waiting for a retry.
+   */
+  readonly retrying: Set<number>;
   /**
    * The wait of {@link Engine.run}'s loop for the {@link receiving} of one moment, `pending` until
    * they have settled. It runs beside the loop, so a store that is slow to take this channel's messages
@@ -1352,7 +1366,9 @@ export class Engine {
           reloads: Promise.resolve(),
           loadFailed: undefined,
           facts: new Map(),
-          receiving: new Set(),
+          receiving: new Map(),
+          stalled: false,
+          retrying: new Set(),
           settling: undefined,
           factless: undefined,
           keys: destinationKeys(project.root, config.destinations),
@@ -1700,7 +1716,7 @@ export class Engine {
   private async endPasses(): Promise<void> {
     for (const channel of this.channels) channel.cut?.abort();
     await Promise.all(this.channels.map((channel) => channel.polling ?? Promise.resolve()));
-    await Promise.all(this.channels.flatMap((channel) => [...channel.receiving]));
+    await Promise.all(this.channels.flatMap((channel) => [...channel.receiving.keys()]));
     const done = new AbortController();
     await Promise.all(
       this.channels.map((channel) =>
@@ -1774,7 +1790,7 @@ export class Engine {
   private settleBeside(channel: RunningChannel, factless?: number): { readonly pending: boolean } {
     const settling = { pending: true };
     channel.settling = settling;
-    void Promise.all(channel.receiving).then(() => {
+    void Promise.all(channel.receiving.keys()).then(() => {
       settling.pending = false;
       channel.factless = factless;
       this.wakeLoop();
@@ -2249,6 +2265,23 @@ export class Engine {
     }
   }
 
+  /**
+   * Logs once that the store has not answered for a message it was handed {@link RECEIVE_STALL_MS}
+   * ago or more. The channel's other messages may wait for that one, while the loop goes on.
+   */
+  private warnOfStall(channel: RunningChannel): void {
+    const [began = Number.POSITIVE_INFINITY] = channel.receiving.values();
+    const stalled = this.monotonic() - began >= RECEIVE_STALL_MS;
+    if (stalled && !channel.stalled) {
+      this.options.logger.warn({
+        event: "receive-stalled",
+        channel: channel.config.name,
+        limitMs: RECEIVE_STALL_MS,
+      });
+    }
+    channel.stalled = stalled;
+  }
+
   /** One channel's part of a pass. */
   private async pass(
     channel: RunningChannel,
@@ -2261,6 +2294,7 @@ export class Engine {
       return;
     }
     this.targetFull.delete(channel);
+    this.warnOfStall(channel);
     if (channel.state === "running" && polls !== "none" && !this.drainingRun) {
       if (channel.down !== undefined && channel.down.nextAt <= this.now()) {
         await this.syncSource(channel);
@@ -2714,7 +2748,7 @@ export class Engine {
       // the message from the store before this call has returned waits for its facts.
       let settle!: () => void;
       const receiving = new Promise<void>((resolve) => (settle = resolve));
-      channel.receiving.add(receiving);
+      channel.receiving.set(receiving, this.monotonic());
       const settled = (): void => {
         channel.receiving.delete(receiving);
         settle();
@@ -3162,7 +3196,7 @@ export class Engine {
       if (next === undefined) return;
       if (!channel.facts.has(next.id) && channel.receiving.size > 0) {
         // The receive that stored this message may not have set its facts yet.
-        if (!inLoop) await Promise.all(channel.receiving);
+        if (!inLoop) await Promise.all(channel.receiving.keys());
         else if (channel.factless !== next.id) {
           this.waiting.add(channel);
           this.settleBeside(channel, next.id);
@@ -3747,7 +3781,8 @@ export class Engine {
   /**
    * Delivers what the channel has due, one attempt at a time, each cut off at its destination's
    * deadline by one timer between them all. Without `retries`, a destination whose next delivery is a
-   * retry is left to the next full pass, so messages coming in never quicken the pace of retries.
+   * retry is left to the next full pass, so messages coming in never quicken the pace of retries; one
+   * with `rotate` is sent its new deliveries only.
    */
   private async deliverAll(channel: RunningChannel, retries: boolean): Promise<void> {
     const deadline = new DeadlineTimer(() => this.now(), this.wait);
@@ -3777,10 +3812,12 @@ export class Engine {
     const { config, connectors } = channel;
     const { store, logger } = this.options;
     if (!channel.held) await this.holdDeliveries(channel);
+    if (retries) channel.retrying.clear();
     for (const [index, destination] of connectors.destinations.entries()) {
       const key = channel.keys[index];
       const dry = runsDry(config, index, this.options.dryRun === true);
       const policy = config.destinations[index]?.retry ?? config.settings.retry;
+      if (channel.retrying.has(index)) continue;
       // With rotate, a delivery waiting for a retry steps aside for the due ones behind it; each is
       // tried once a pass, so a retry due at once waits for the next pass.
       const tried = new Set<number>();
@@ -3788,12 +3825,16 @@ export class Engine {
         if (channel.state === "stopped" || this.cutOff) return;
         this.step();
         // By key: the deliveries made for this destination, wherever it stood in the list then.
+        // Due at 0 until a first attempt puts it off, so without `retries` only a new one is due.
+        const dueBy = retries ? this.now() : 0;
         const delivery = await (policy.rotate
-          ? store.nextDelivery(config.name, index, { dueBy: this.now(), key })
+          ? store.nextDelivery(config.name, index, { dueBy, key })
           : store.nextDelivery(config.name, index, { key }));
-        if (delivery === undefined || delivery.nextAttemptAt > this.now()) break;
-        // 0 until a first attempt puts it off.
-        if (!retries && delivery.nextAttemptAt > 0) break;
+        if (delivery === undefined) break;
+        if (delivery.nextAttemptAt > dueBy) {
+          channel.retrying.add(index);
+          break;
+        }
         if (tried.has(delivery.id)) break;
         tried.add(delivery.id);
         if (dry) {
@@ -3815,7 +3856,10 @@ export class Engine {
         if (handTo?.kind === "channel") {
           // No connector: the output is stored for the target channel with this delivery's record.
           this.options.fence?.check();
-          if ((await this.handDelivery(channel, index, handTo, delivery, policy)) === "wait") break;
+          if ((await this.handDelivery(channel, index, handTo, delivery, policy)) === "wait") {
+            channel.retrying.add(index);
+            break;
+          }
           // Delivered, or failed for good: either way this delivery ended.
           settling.add(delivery.messageId);
           continue;
@@ -4040,6 +4084,7 @@ export class Engine {
           }
           // In order, later deliveries wait behind this one; with rotate they go ahead of it.
           if (policy.rotate) continue;
+          channel.retrying.add(index);
           break;
         }
         ended();

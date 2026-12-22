@@ -152,7 +152,7 @@ stores the attempt and its start, `nextDelivery` returns it as `sending`, and `m
 after a crash is flagged; see
 [Delivery and errors](./delivery-and-errors.md#a-resend-after-a-crash-is-flagged). For a destination
 with `retry.rotate: true`, the engine asks `nextDelivery` for the oldest delivery due by now
-(`{ dueBy }`); a store that ignores the option keeps that destination in order. For a channel with
+(`{ dueBy }`), or for the oldest not tried yet (`dueBy: 0`) when a message just came in; a store that ignores the option keeps that destination in order. For a channel with
 `content: dropAfterDelivery`, it also implements the optional `markDeliveredAndDropContent`; on a
 store without it, `pathways start` refuses that channel.
 
@@ -188,7 +188,7 @@ destination `ackTimeout`, and any destination `retry`.
 | `ackTimeout`        | duration              | `10s`   | how long an MLLP destination waits to connect, then for each ACK                                                                                                                                                                                        |
 | `retention`         | duration, or a block  | `30d`   | how long a done message is kept after its last activity, or `{ content, metadata, failed }` with `archive` and `audit` in the project; see [Set message retention](./set-message-retention.md#separate-clocks)                                          |
 | `resendFlag`        | boolean               | `true`  | write a marker before each send, so a resend after a crash is flagged; see [Delivery and errors](./delivery-and-errors.md#a-resend-after-a-crash-is-flagged)                                                                                            |
-| `pollInterval`      | duration              | `1s`    | how often the engine looks for new work, and polls a source that sets no [`poll`](#poll-schedule); project only                                                                                                                                         |
+| `pollInterval`      | duration              | `1s`    | how often a running engine makes a full pass: due retries, polls of a source with no [`poll`](#poll-schedule), stored channel states, and what other processes stored; a message it stores itself does not wait for it; project only                    |
 | `retentionInterval` | duration              | `1h`    | how often a running engine runs retention; project only                                                                                                                                                                                                 |
 | `retry`             | see [Retry](#retry)   | below   | how a failed delivery is retried                                                                                                                                                                                                                        |
 
