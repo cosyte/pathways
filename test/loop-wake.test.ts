@@ -589,6 +589,77 @@ describe("a channel that is held", () => {
   }, 20_000);
 });
 
+describe("a store that is slow to take one channel's message", () => {
+  /**
+   * `adt` and `lab`, where storing the body `SYN-SLOW` settles only once the test commits it: until
+   * then no read finds it, as with a transaction under way.
+   */
+  async function slowStore() {
+    let commit!: () => void;
+    const committed = new Promise<void>((resolve) => (commit = resolve));
+    const h = await harness(
+      { adt: CHANNEL, lab: CHANNEL },
+      {
+        instead: (store) => ({
+          receive: async (channel, body, options) => {
+            if (new TextDecoder().decode(body) === "SYN-SLOW") await committed;
+            return store.receive(channel, body, options);
+          },
+        }),
+      },
+    );
+    return { ...h, commit };
+  }
+
+  it("holds up no other channel, and its own only until the next poll", async () => {
+    const h = await slowStore();
+    await asleep(h);
+    const slow = h.from["adt"]?.send("SYN-SLOW");
+    await h.from["adt"]?.send("SYN-1");
+    for (const name of names(3, "LAB")) await h.from["lab"]?.send(name);
+    await eventually(() => h.to["lab"]?.sent.length === 3 && h.clock.parkedUntil(AT + HOUR));
+    expect(h.to["lab"]?.sent).toEqual(names(3, "LAB"));
+    expect(h.to["adt"]?.sent).toEqual([]);
+    // Nothing runs again and again while it waits.
+    await sleep(20);
+    const calls = total(h.calls);
+    const waits = h.clock.asked.length;
+    await sleep(50);
+    expect(total(h.calls)).toBe(calls);
+    expect(h.clock.asked).toHaveLength(waits);
+    // A full pass does not wait for it, as before.
+    h.clock.advance(HOUR);
+    await eventually(() => h.to["adt"]?.sent.length === 1 && h.clock.parkedUntil(AT + 2 * HOUR));
+    // The next message still waits for the one being stored.
+    await h.from["adt"]?.send("SYN-2");
+    await sleep(20);
+    expect(h.to["adt"]?.sent).toEqual(["SYN-1"]);
+    h.commit();
+    await slow;
+    await eventually(() => h.to["adt"]?.sent.length === 3);
+    expect(h.to["adt"]?.sent).toEqual(["SYN-1", "SYN-2", "SYN-SLOW"]);
+    expect(h.clock.now).toBe(AT + HOUR);
+  });
+
+  it("holds up no other channel when a full pass finds a message with no facts", async () => {
+    const h = await slowStore();
+    // Stored before this engine started, so what its source knew is not here.
+    await h.store.receive("adt", bytes("SYN-EARLIER"), {});
+    const slow = h.from["adt"]?.send("SYN-SLOW");
+    await h.from["lab"]?.send("LAB-1");
+    await asleep(h);
+    expect(h.to["lab"]?.sent).toEqual(["LAB-1"]);
+    await h.from["lab"]?.send("LAB-2");
+    await eventually(() => h.to["lab"]?.sent.length === 2);
+    expect(h.to["adt"]?.sent).toEqual([]);
+    h.commit();
+    await slow;
+    await eventually(() => h.to["adt"]?.sent.length === 2);
+    expect(h.to["adt"]?.sent).toEqual(["SYN-EARLIER", "SYN-SLOW"]);
+    expect(h.clock.now).toBe(AT);
+  });
+});
+
 describe("a poll that fails", () => {
   it("ends the run when it fails during a delivery of a pass a message woke", async () => {
     const h = await harness();
