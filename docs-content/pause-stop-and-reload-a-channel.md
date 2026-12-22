@@ -99,8 +99,9 @@ matching the source to the channel's state as it is then: a `pause` or `stop` th
 
 A paused or stopped channel stays so: its state is kept in the database (the `channel_states`
 table), so the engine starts it paused or stopped after a restart, and does not open its source.
-Every engine on the same database reads the states at the top of each pass, so a command given to
-one engine reaches a standby that takes over, or another engine on the database, within one pass.
+Every engine on the same database reads the states at the top of each full pass, which it makes every
+[`pollInterval`](./configuration-reference.md#settings), so a command given to one engine reaches a
+standby that takes over, or another engine on the database, at its next full pass.
 
 The engine that takes a command changes the channel first and stores the new state after, so a
 stop takes hold at the next message however slow the database is. When the database does not store

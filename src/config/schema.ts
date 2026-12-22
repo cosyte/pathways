@@ -344,7 +344,8 @@ const settingsShape = {
     "How long a transform module's onStart may run on each new worker, and its onStop when the worker stops: a duration such as 5s, or a number of milliseconds. Default: the transform timeout.",
   ).optional(),
   pollInterval: duration(
-    "How often the engine looks for new work: a duration such as 1s, or a number of milliseconds. Default 1s. Engine-wide.",
+    // Stryker disable next-line StringLiteral: hover text, built once as the module loads
+    "How often a running engine makes a full pass, which makes the retries that are due, polls each source with no poll of its own, reads the stored channel states and takes what other processes stored; a message the engine stores itself does not wait for it: a duration such as 1s, or a number of milliseconds. Default 1s. Engine-wide.",
   ).optional(),
   onStoreFailure: onStoreFailure.optional(),
   ackTimeout: duration(
@@ -3763,7 +3764,10 @@ export interface Settings {
    * worker stops, in milliseconds. Unset, it is `timeoutMs`.
    */
   readonly scriptTimeoutMs?: number | undefined;
-  /** How often `pathways start` looks for new work, in milliseconds. Engine-wide. */
+  /**
+   * How often `pathways start` makes a full pass, in milliseconds: retries, polls, stored channel
+   * states and what other processes stored. Engine-wide.
+   */
   readonly pollIntervalMs: number;
   /** What an MLLP source does when a message cannot be stored. A source can override it. */
   readonly onStoreFailure: OnStoreFailure;

@@ -15,8 +15,8 @@ own.
 
 1. A source hands the message to the main thread, which stores it as it arrived (encrypted) and only
    then acknowledges the sender. No transform has run yet.
-2. On its next pass the engine reads the oldest message waiting on the channel and sends its bytes to
-   the channel's worker.
+2. At once, or when it is done with the work in hand, the engine reads the oldest message waiting on
+   the channel and sends its bytes to the channel's worker.
 3. The worker parses the bytes in the channel's format, with the `@cosyte/*` library for it, calls the
    transform, and writes what it returns back to bytes.
 4. The main thread stores the outputs and queues one delivery of each for every destination.

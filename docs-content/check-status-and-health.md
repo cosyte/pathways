@@ -167,7 +167,9 @@ file or module destination's `timeout`, 30 seconds by default). A polled source'
 the loop and is cut off at its own deadline, so it holds no step up. A source that is down or a
 destination that is down never makes the engine stalled, since the loop keeps stepping while it
 retries them and a restart would not bring them back; a standby, and an engine still starting or
-stopping, are always live. One channel's retention delete has no time limit: a channel with a very large
+stopping, are always live. A database that does not answer for one message a channel takes in can hold
+that channel's other messages back while the loop goes on, so `/livez` stays `live`: after 30 seconds
+the engine logs it once as [`receive-stalled`](./logs-and-codes.md). One channel's retention delete has no time limit: a channel with a very large
 backlog past its retention period (the first run after a long outage, or after `retention` was
 shortened) can take longer than the bound to delete, and `/livez` answers `stalled` until it is
 done. Run `pathways retention` by hand first in that case. Point a restart policy at `/livez`.
