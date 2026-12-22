@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { mkdir } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import SqliteDatabase from "better-sqlite3";
 import {
@@ -22,6 +22,7 @@ import type * as TediousModule from "tedious";
 import { ConfigError } from "../config/load.js";
 import type { DatabaseStorage, ServerStorage, StorageKind } from "../config/schema.js";
 import { secretHolder, secretPlace, secretsOf, type SecretReader } from "../secrets/resolve.js";
+import { flush } from "../connectors/file-system.js";
 import { clientTlsOptions, loadClientTls } from "../connectors/tls.js";
 import { defaultEntraCredential, entraPassword, type EntraCredential } from "./entra.js";
 
@@ -138,7 +139,7 @@ const DEFAULT_PORTS = { mysql: 3_306, sqlserver: 1_433 } as const;
  * the first query opens the first connection.
  *
  * - SQLite: the database file's folder is created if needed, and the file is opened in WAL mode
- *   with foreign keys enforced and `secure_delete` on.
+ *   with each commit flushed to the disk, foreign keys enforced and `secure_delete` on.
  * - A database server: its connection URL is read from the environment, its TLS files are read, and
  *   its driver is imported.
  *
@@ -183,9 +184,50 @@ export async function dialectFor(
   }
 }
 
+/**
+ * Makes `folder` and each missing folder above it, and flushes the folder each new one is named in,
+ * so a power cut cannot take a new database's folder away with the messages in it. SQLite flushes
+ * the names inside `folder` itself, the database's and its write-ahead log's. Windows cannot flush
+ * a folder, and some systems will not (one this user cannot read, or some network file systems);
+ * there the folder is made as before.
+ */
+async function makeDurableFolder(folder: string): Promise<void> {
+  const made = await mkdir(folder, { recursive: true });
+  if (made === undefined || process.platform === "win32") return;
+  const above = dirname(resolve(made));
+  let named = resolve(folder);
+  do {
+    named = dirname(named);
+    try {
+      await flush(named, "r");
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== "EACCES" && code !== "EINVAL") throw error;
+    }
+  } while (named.length > above.length);
+}
+
+/**
+ * Has every commit on `sqlite` flushed to the disk before it returns, since a source acknowledges a
+ * message once its commit has. Both settings belong to the connection, not to the file, so every
+ * connection sets them.
+ *
+ * - `synchronous = FULL` flushes the write-ahead log at each commit. SQLite's own default is FULL,
+ *   but better-sqlite3 is compiled to use NORMAL in WAL mode, which flushes at a checkpoint only:
+ *   what was committed since survives the process, and not a power cut.
+ * - `fullfsync` makes each flush on macOS, a checkpoint's included, `F_FULLFSYNC`. A plain `fsync`
+ *   there may leave the data in the drive's own cache. Elsewhere it changes nothing.
+ */
+function flushEveryCommit(sqlite: SqliteDatabase.Database): void {
+  sqlite.pragma("synchronous = FULL");
+  sqlite.pragma("fullfsync = ON");
+}
+
 async function sqliteDialect(file: string): Promise<Dialect> {
-  if (file !== ":memory:") await mkdir(dirname(file), { recursive: true });
+  if (file !== ":memory:") await makeDurableFolder(dirname(file));
   const sqlite = new SqliteDatabase(file);
+  // First, so the switch to WAL is flushed too.
+  flushEveryCommit(sqlite);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   // Freed space is overwritten with zeros, so a value rewritten in place (`pathways rekey`) or
@@ -212,6 +254,8 @@ async function sqliteDialect(file: string): Promise<Dialect> {
 export function emptySqliteLog(file: string): boolean {
   const sqlite = new SqliteDatabase(file, { fileMustExist: true });
   try {
+    // The file must reach the disk before the log that holds the same changes is truncated.
+    flushEveryCommit(sqlite);
     return sqlite.pragma("wal_checkpoint(TRUNCATE)", { simple: true }) === 0;
   } finally {
     sqlite.close();
