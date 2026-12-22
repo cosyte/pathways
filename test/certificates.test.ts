@@ -129,7 +129,9 @@ describe("what is logged of a certificate", () => {
   it("warns of a file it cannot read by its code, and goes on", async () => {
     const line = { level: WARN, event: "certificate-unreadable", ...SERVER };
     expect(await linesFor(undefined)).toEqual([{ ...line, code: "ENOENT" }]);
-    expect(await linesFor("TESTPATIENT")).toEqual([{ ...line, code: expect.any(String) }]);
+    expect(await linesFor("TESTPATIENT")).toEqual([
+      { ...line, code: expect.any(String) as string },
+    ]);
   });
 });
 
@@ -262,7 +264,7 @@ destinations:
     expect(channelCertificates(project, right, false)).toEqual([held]);
     const wrong = new Secrets({ SYNTHETIC_PASSPHRASE: "another-one" });
     expect(channelCertificates(project, wrong, false)).toEqual([
-      { place, failure: { code: expect.any(String) } },
+      { place, failure: { code: expect.any(String) as string } },
     ]);
     // One with no passphrase set is opened with none.
     pack("pass:");

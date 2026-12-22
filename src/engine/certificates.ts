@@ -140,7 +140,9 @@ function destinationTls(destination: DestinationConfig): TlsFiles | undefined {
       return destination.tls;
     case "smtp":
       return { ca: destination.ca };
-    default:
+    case "file":
+    case "channel":
+    case "module":
       return undefined;
   }
 }
