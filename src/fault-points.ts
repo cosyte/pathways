@@ -45,6 +45,8 @@ import { engineVariable, type EngineVariable } from "./env.js";
  * - `drain-sources-closed`: a draining engine closed its listening sources and has not yet ended
  *   its passes or made its last one.
  * - `drain-before-release`: a draining engine stopped, and has not yet released its lease.
+ * - `after-schema-change`: a schema step made one change to a table and has not yet made its next, or
+ *   recorded itself.
  */
 export const FAULT_POINTS = [
   "after-store-before-ack",
@@ -59,6 +61,7 @@ export const FAULT_POINTS = [
   "drain-not-ready",
   "drain-sources-closed",
   "drain-before-release",
+  "after-schema-change",
 ] as const;
 
 /** One of {@link FAULT_POINTS}. */

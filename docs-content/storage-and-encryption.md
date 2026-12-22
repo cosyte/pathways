@@ -114,9 +114,16 @@ rollback before the contract is a restart of the old version, back to any versio
 The migration lock is the database's own, taken through Kysely's migrator: a PostgreSQL advisory
 lock, MySQL's and MariaDB's `GET_LOCK`, or SQL Server's `sp_getapplock`, each held on the one
 connection that runs the steps. Inside it the applied steps are read again, so when several engines
-start at once each step is applied once. On SQLite the steps run in one `BEGIN IMMEDIATE`
+start at once each step is applied once. On MySQL and MariaDB that lock gives up after an hour, so
+Pathways holds one of its own around it, named for the database, which it waits for until it is free.
+On SQLite the steps run in one `BEGIN IMMEDIATE`
 transaction, so a second process waits for the first. Unlike the engine lease, this lock is held
 only while steps run, on one connection, so a session lock fits it.
+
+SQLite, PostgreSQL and SQL Server apply the steps in one transaction, so a run cut off leaves nothing
+of itself. MySQL and MariaDB commit each change to a table by itself. There a run cut off can leave a
+step half made and not recorded, and the next run looks for each table, column and index before it
+makes it ([if an upgrade was interrupted](./upgrade-pathways.md#if-an-upgrade-was-interrupted)).
 
 ## Encryption at rest
 

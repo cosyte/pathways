@@ -91,6 +91,7 @@
   "test/run-tests.test.ts",
   "test/s3.test.ts",
   "test/safe-to-log-docs.test.ts",
+  "test/schema-lock.test.ts",
   "test/scripts/copy-drivers.test.ts",
   "test/scripts/example-pages.test.ts",
   "test/scripts/phi-detect-csv.test.ts",

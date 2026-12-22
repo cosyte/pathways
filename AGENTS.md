@@ -88,6 +88,14 @@ without:
 - `contract` removes or changes what an older version reads, and names `minEngine`, the oldest
   version that runs once it is applied. Only `pathways migrate --contract` applies it.
 
+MySQL and MariaDB commit each change to a table by itself, so a step can be cut off half made and run
+again from its start. Every change in a step goes through `once` (`changeOnce` in
+`src/storage/change-once.ts`), which passes over one that is there already and refuses a kind it
+cannot check, and every update of rows leaves the same rows when it runs twice.
+`test/schema-restart.test.ts` cuts an upgrade off after each statement, on every database, and holds
+the result to the statements the releases ran: a released step's statements are added to
+`test/fixtures/released-schema-steps.json`, which is never edited otherwise.
+
 A release's code runs on its schema both before and after its own contract steps: code stops reading
 a column in one release, and a contract step in a later one drops it. A step that has shipped is
 never edited; a change is a new step, numbered after the last. Start applies expand steps that come

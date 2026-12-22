@@ -29,6 +29,14 @@ Every key in the list is read at start, the old ones too. Set the variable, or m
 that is set but "does not hold a key" is not 32 bytes in base64: make one with
 `openssl rand -base64 32`.
 
+```text
+pathways: the database schema could not be brought up to date (ER_DUP_FIELDNAME).
+```
+
+On MySQL or MariaDB, with Pathways 0.0.9 or earlier, an upgrade was interrupted part way. Install a
+later version and start it:
+[If an upgrade was interrupted](./upgrade-pathways.md#if-an-upgrade-was-interrupted).
+
 ## An endpoint needs TLS or a token
 
 ```text

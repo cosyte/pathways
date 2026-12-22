@@ -1,0 +1,318 @@
+{
+  "sqlite": {
+    "0001-messages-and-deliveries": [
+      "create table \"messages\" (\"id\" integer primary key autoincrement, \"channel\" text not null, \"received_at\" text not null, \"body\" blob not null, \"status\" text not null, \"error\" text, \"updated_at\" text not null)",
+      "create index \"messages_by_channel_status\" on \"messages\" (\"channel\", \"status\", \"id\")",
+      "create table \"deliveries\" (\"id\" integer primary key autoincrement, \"message_id\" integer not null references \"messages\" (\"id\"), \"channel\" text not null, \"destination\" integer not null, \"seq\" integer not null, \"body\" blob not null, \"status\" text not null, \"attempts\" integer not null, \"next_attempt_at\" integer not null, \"last_error\" text, \"delivered_at\" text)",
+      "create index \"deliveries_by_destination_status\" on \"deliveries\" (\"channel\", \"destination\", \"status\", \"id\")"
+    ],
+    "0002-possible-duplicates": [
+      "alter table \"messages\" add column \"dedup_key\" text",
+      "alter table \"messages\" add column \"duplicate_of\" integer",
+      "create index \"messages_by_channel_dedup_key\" on \"messages\" (\"channel\", \"dedup_key\", \"id\")"
+    ],
+    "0003-operator-and-audit": [
+      "alter table \"messages\" add column \"size\" integer",
+      "alter table \"messages\" add column \"generation\" integer default 0 not null",
+      "alter table \"deliveries\" add column \"generation\" integer default 0 not null",
+      "create index \"deliveries_by_message\" on \"deliveries\" (\"message_id\", \"status\")",
+      "create table \"audit_log\" (\"id\" integer primary key autoincrement, \"at\" text not null, \"actor\" text not null, \"action\" text not null, \"outcome\" text not null, \"channel\" text, \"message_id\" integer, \"detail\" text)",
+      "create index \"audit_log_by_message\" on \"audit_log\" (\"message_id\", \"id\")"
+    ],
+    "0004-idempotency-keys": [
+      "alter table \"messages\" add column \"idempotency_key\" text",
+      "create index \"messages_by_channel_idempotency_key\" on \"messages\" (\"channel\", \"idempotency_key\", \"id\")"
+    ],
+    "0005-send-markers": [
+      "alter table \"deliveries\" add column \"sending_at\" integer",
+      "alter table \"deliveries\" add column \"sending_attempt\" integer",
+      "alter table \"deliveries\" add column \"interrupted_attempt\" integer"
+    ],
+    "0006-leases": [
+      "create table \"leases\" (\"name\" text primary key, \"owner\" text not null, \"host\" text not null, \"epoch\" integer not null, \"since\" integer not null, \"expires_at\" integer not null)"
+    ],
+    "0007-schema-info": [
+      "create table \"schema_info\" (\"step\" text primary key, \"generation\" integer not null, \"tag\" text not null, \"min_engine\" text not null, \"applied_by\" text not null, \"applied_at\" text not null)"
+    ],
+    "0008-content-drop": [
+      "alter table \"messages\" add column \"content_hash\" text",
+      "alter table \"messages\" add column \"content_dropped_at\" text"
+    ],
+    "0009-channel-states": [
+      "create table \"channel_states\" (\"channel\" text primary key, \"state\" text not null, \"changed_at\" integer not null)"
+    ],
+    "0010-message-meta": [
+      "alter table \"messages\" add column \"meta\" text",
+      "create table \"meta_index\" (\"id\" integer primary key autoincrement, \"message_id\" integer not null, \"channel\" text not null, \"index_name\" text not null, \"key_id\" text not null, \"tag\" text not null)",
+      "create index \"meta_index_by_tag\" on \"meta_index\" (\"channel\", \"index_name\", \"tag\", \"message_id\")",
+      "create index \"meta_index_by_message\" on \"meta_index\" (\"message_id\")"
+    ],
+    "0011-delivery-failed-at": ["alter table \"deliveries\" add column \"failed_at\" text"],
+    "0012-nodes": [
+      "create table \"nodes\" (\"node\" text primary key, \"host\" text not null, \"pid\" integer not null, \"started_at\" integer not null, \"version\" text not null, \"schema_generation\" integer, \"role\" text not null, \"draining\" integer not null, \"stale_after_ms\" integer not null, \"heartbeat_at\" integer not null)"
+    ],
+    "0013-destination-keys": [
+      "alter table \"deliveries\" add column \"destination_key\" text",
+      "create index \"deliveries_by_destination_key\" on \"deliveries\" (\"channel\", \"destination_key\", \"status\", \"id\")"
+    ],
+    "0014-idempotency-claims": [
+      "alter table \"messages\" add column \"idempotency_claim\" text",
+      "update \"messages\"\n          set \"idempotency_claim\" = \"idempotency_key\"\n          where \"id\" in (\n            select \"firsts\".\"id\" from (\n              select min(\"id\") as \"id\" from \"messages\"\n              where \"idempotency_key\" is not null\n              group by \"channel\", \"idempotency_key\"\n            ) as \"firsts\"\n          )",
+      "create unique index \"messages_by_channel_idempotency_claim\" on \"messages\" (\"channel\", \"idempotency_claim\")"
+    ],
+    "0015-channel-links": [
+      "alter table \"messages\" add column \"parent_channel\" text",
+      "alter table \"messages\" add column \"parent_message\" integer",
+      "alter table \"messages\" add column \"parent_delivery\" integer",
+      "alter table \"messages\" add column \"parent_generation\" integer",
+      "alter table \"messages\" add column \"hops\" integer",
+      "create index \"messages_by_parent\" on \"messages\" (\"parent_message\", \"id\")"
+    ],
+    "0016-settled": [
+      "alter table \"messages\" add column \"settled_generation\" integer",
+      "create index \"messages_by_channel_settled\" on \"messages\" (\"channel\", \"settled_generation\", \"status\")",
+      {
+        "sql": "update \"messages\" set \"settled_generation\" = \"generation\" where (\"messages\".\"status\" in (?, ?, ?) or (\"messages\".\"status\" = ? and not exists (select \"deliveries\".\"id\" from \"deliveries\" where \"deliveries\".\"message_id\" = \"messages\".\"id\" and \"deliveries\".\"generation\" = \"messages\".\"generation\" and \"deliveries\".\"status\" in (?))))",
+        "parameters": ["filtered", "failed", "cleared", "transformed", "pending"]
+      }
+    ],
+    "0017-delivery-queued-at": ["alter table \"deliveries\" add column \"queued_at\" text"]
+  },
+  "postgres": {
+    "0001-messages-and-deliveries": [
+      "create table \"messages\" (\"id\" bigint generated by default as identity primary key, \"channel\" text not null, \"received_at\" text not null, \"body\" bytea not null, \"status\" text not null, \"error\" text, \"updated_at\" text not null)",
+      "create index \"messages_by_channel_status\" on \"messages\" (\"channel\", \"status\", \"id\")",
+      "create table \"deliveries\" (\"id\" bigint generated by default as identity primary key, \"message_id\" bigint not null references \"messages\" (\"id\"), \"channel\" text not null, \"destination\" integer not null, \"seq\" integer not null, \"body\" bytea not null, \"status\" text not null, \"attempts\" integer not null, \"next_attempt_at\" bigint not null, \"last_error\" text, \"delivered_at\" text)",
+      "create index \"deliveries_by_destination_status\" on \"deliveries\" (\"channel\", \"destination\", \"status\", \"id\")"
+    ],
+    "0002-possible-duplicates": [
+      "alter table \"messages\" add column \"dedup_key\" text",
+      "alter table \"messages\" add column \"duplicate_of\" bigint",
+      "create index \"messages_by_channel_dedup_key\" on \"messages\" (\"channel\", \"dedup_key\", \"id\")"
+    ],
+    "0003-operator-and-audit": [
+      "alter table \"messages\" add column \"size\" bigint",
+      "alter table \"messages\" add column \"generation\" integer default 0 not null",
+      "alter table \"deliveries\" add column \"generation\" integer default 0 not null",
+      "create index \"deliveries_by_message\" on \"deliveries\" (\"message_id\", \"status\")",
+      "create table \"audit_log\" (\"id\" bigint generated by default as identity primary key, \"at\" text not null, \"actor\" text not null, \"action\" text not null, \"outcome\" text not null, \"channel\" text, \"message_id\" bigint, \"detail\" text)",
+      "create index \"audit_log_by_message\" on \"audit_log\" (\"message_id\", \"id\")"
+    ],
+    "0004-idempotency-keys": [
+      "alter table \"messages\" add column \"idempotency_key\" text",
+      "create index \"messages_by_channel_idempotency_key\" on \"messages\" (\"channel\", \"idempotency_key\", \"id\")"
+    ],
+    "0005-send-markers": [
+      "alter table \"deliveries\" add column \"sending_at\" bigint",
+      "alter table \"deliveries\" add column \"sending_attempt\" integer",
+      "alter table \"deliveries\" add column \"interrupted_attempt\" integer"
+    ],
+    "0006-leases": [
+      "create table \"leases\" (\"name\" text primary key, \"owner\" text not null, \"host\" text not null, \"epoch\" bigint not null, \"since\" bigint not null, \"expires_at\" bigint not null)"
+    ],
+    "0007-schema-info": [
+      "create table \"schema_info\" (\"step\" text primary key, \"generation\" integer not null, \"tag\" text not null, \"min_engine\" text not null, \"applied_by\" text not null, \"applied_at\" text not null)"
+    ],
+    "0008-content-drop": [
+      "alter table \"messages\" add column \"content_hash\" text",
+      "alter table \"messages\" add column \"content_dropped_at\" text"
+    ],
+    "0009-channel-states": [
+      "create table \"channel_states\" (\"channel\" text primary key, \"state\" text not null, \"changed_at\" bigint not null)"
+    ],
+    "0010-message-meta": [
+      "alter table \"messages\" add column \"meta\" text",
+      "create table \"meta_index\" (\"id\" bigint generated by default as identity primary key, \"message_id\" bigint not null, \"channel\" text not null, \"index_name\" text not null, \"key_id\" text not null, \"tag\" text not null)",
+      "create index \"meta_index_by_tag\" on \"meta_index\" (\"channel\", \"index_name\", \"tag\", \"message_id\")",
+      "create index \"meta_index_by_message\" on \"meta_index\" (\"message_id\")"
+    ],
+    "0011-delivery-failed-at": ["alter table \"deliveries\" add column \"failed_at\" text"],
+    "0012-nodes": [
+      "create table \"nodes\" (\"node\" text primary key, \"host\" text not null, \"pid\" bigint not null, \"started_at\" bigint not null, \"version\" text not null, \"schema_generation\" integer, \"role\" text not null, \"draining\" integer not null, \"stale_after_ms\" bigint not null, \"heartbeat_at\" bigint not null)"
+    ],
+    "0013-destination-keys": [
+      "alter table \"deliveries\" add column \"destination_key\" text",
+      "create index \"deliveries_by_destination_key\" on \"deliveries\" (\"channel\", \"destination_key\", \"status\", \"id\")"
+    ],
+    "0014-idempotency-claims": [
+      "alter table \"messages\" add column \"idempotency_claim\" text",
+      "update \"messages\"\n          set \"idempotency_claim\" = \"idempotency_key\"\n          where \"id\" in (\n            select \"firsts\".\"id\" from (\n              select min(\"id\") as \"id\" from \"messages\"\n              where \"idempotency_key\" is not null\n              group by \"channel\", \"idempotency_key\"\n            ) as \"firsts\"\n          )",
+      "create unique index \"messages_by_channel_idempotency_claim\" on \"messages\" (\"channel\", \"idempotency_claim\")"
+    ],
+    "0015-channel-links": [
+      "alter table \"messages\" add column \"parent_channel\" text",
+      "alter table \"messages\" add column \"parent_message\" bigint",
+      "alter table \"messages\" add column \"parent_delivery\" bigint",
+      "alter table \"messages\" add column \"parent_generation\" integer",
+      "alter table \"messages\" add column \"hops\" integer",
+      "create index \"messages_by_parent\" on \"messages\" (\"parent_message\", \"id\")"
+    ],
+    "0016-settled": [
+      "alter table \"messages\" add column \"settled_generation\" integer",
+      "create index \"messages_by_channel_settled\" on \"messages\" (\"channel\", \"settled_generation\", \"status\")",
+      {
+        "sql": "update \"messages\" set \"settled_generation\" = \"generation\" where (\"messages\".\"status\" in ($1, $2, $3) or (\"messages\".\"status\" = $4 and not exists (select \"deliveries\".\"id\" from \"deliveries\" where \"deliveries\".\"message_id\" = \"messages\".\"id\" and \"deliveries\".\"generation\" = \"messages\".\"generation\" and \"deliveries\".\"status\" in ($5))))",
+        "parameters": ["filtered", "failed", "cleared", "transformed", "pending"]
+      }
+    ],
+    "0017-delivery-queued-at": ["alter table \"deliveries\" add column \"queued_at\" text"]
+  },
+  "mysql": {
+    "0001-messages-and-deliveries": [
+      "create table `messages` (`id` bigint primary key auto_increment, `channel` varchar(255) not null, `received_at` varchar(32) not null, `body` longblob not null, `status` varchar(32) not null, `error` mediumtext, `updated_at` varchar(32) not null) engine = InnoDB default character set utf8mb4 collate utf8mb4_bin",
+      "create index `messages_by_channel_status` on `messages` (`channel`, `status`, `id`)",
+      "create table `deliveries` (`id` bigint primary key auto_increment, `message_id` bigint not null references `messages` (`id`), `channel` varchar(255) not null, `destination` integer not null, `seq` integer not null, `body` longblob not null, `status` varchar(32) not null, `attempts` integer not null, `next_attempt_at` bigint not null, `last_error` mediumtext, `delivered_at` varchar(32)) engine = InnoDB default character set utf8mb4 collate utf8mb4_bin",
+      "create index `deliveries_by_destination_status` on `deliveries` (`channel`, `destination`, `status`, `id`)"
+    ],
+    "0002-possible-duplicates": [
+      "alter table `messages` add column `dedup_key` varchar(255)",
+      "alter table `messages` add column `duplicate_of` bigint",
+      "create index `messages_by_channel_dedup_key` on `messages` (`channel`, `dedup_key`, `id`)"
+    ],
+    "0003-operator-and-audit": [
+      "alter table `messages` add column `size` bigint",
+      "alter table `messages` add column `generation` integer default 0 not null",
+      "alter table `deliveries` add column `generation` integer default 0 not null",
+      "create index `deliveries_by_message` on `deliveries` (`message_id`, `status`)",
+      "create table `audit_log` (`id` bigint primary key auto_increment, `at` varchar(32) not null, `actor` varchar(255) not null, `action` varchar(32) not null, `outcome` varchar(32) not null, `channel` varchar(255), `message_id` bigint, `detail` mediumtext) engine = InnoDB default character set utf8mb4 collate utf8mb4_bin",
+      "create index `audit_log_by_message` on `audit_log` (`message_id`, `id`)"
+    ],
+    "0004-idempotency-keys": [
+      "alter table `messages` add column `idempotency_key` varchar(255)",
+      "create index `messages_by_channel_idempotency_key` on `messages` (`channel`, `idempotency_key`, `id`)"
+    ],
+    "0005-send-markers": [
+      "alter table `deliveries` add column `sending_at` bigint",
+      "alter table `deliveries` add column `sending_attempt` integer",
+      "alter table `deliveries` add column `interrupted_attempt` integer"
+    ],
+    "0006-leases": [
+      "create table `leases` (`name` varchar(255) primary key, `owner` varchar(255) not null, `host` varchar(255) not null, `epoch` bigint not null, `since` bigint not null, `expires_at` bigint not null) engine = InnoDB default character set utf8mb4 collate utf8mb4_bin"
+    ],
+    "0007-schema-info": [
+      "create table `schema_info` (`step` varchar(255) primary key, `generation` integer not null, `tag` varchar(32) not null, `min_engine` varchar(32) not null, `applied_by` varchar(32) not null, `applied_at` varchar(32) not null) engine = InnoDB default character set utf8mb4 collate utf8mb4_bin"
+    ],
+    "0008-content-drop": [
+      "alter table `messages` add column `content_hash` varchar(255)",
+      "alter table `messages` add column `content_dropped_at` varchar(32)"
+    ],
+    "0009-channel-states": [
+      "create table `channel_states` (`channel` varchar(255) primary key, `state` varchar(32) not null, `changed_at` bigint not null) engine = InnoDB default character set utf8mb4 collate utf8mb4_bin"
+    ],
+    "0010-message-meta": [
+      "alter table `messages` add column `meta` mediumtext",
+      "create table `meta_index` (`id` bigint primary key auto_increment, `message_id` bigint not null, `channel` varchar(255) not null, `index_name` varchar(255) not null, `key_id` varchar(255) not null, `tag` varchar(32) not null) engine = InnoDB default character set utf8mb4 collate utf8mb4_bin",
+      "create index `meta_index_by_tag` on `meta_index` (`channel`, `index_name`, `tag`, `message_id`)",
+      "create index `meta_index_by_message` on `meta_index` (`message_id`)"
+    ],
+    "0011-delivery-failed-at": ["alter table `deliveries` add column `failed_at` varchar(32)"],
+    "0012-nodes": [
+      "create table `nodes` (`node` varchar(255) primary key, `host` varchar(255) not null, `pid` bigint not null, `started_at` bigint not null, `version` varchar(32) not null, `schema_generation` integer, `role` varchar(32) not null, `draining` integer not null, `stale_after_ms` bigint not null, `heartbeat_at` bigint not null) engine = InnoDB default character set utf8mb4 collate utf8mb4_bin"
+    ],
+    "0013-destination-keys": [
+      "alter table `deliveries` add column `destination_key` varchar(255)",
+      "create index `deliveries_by_destination_key` on `deliveries` (`channel`, `destination_key`, `status`, `id`)"
+    ],
+    "0014-idempotency-claims": [
+      "alter table `messages` add column `idempotency_claim` varchar(255)",
+      "update `messages`\n          set `idempotency_claim` = `idempotency_key`\n          where `id` in (\n            select `firsts`.`id` from (\n              select min(`id`) as `id` from `messages`\n              where `idempotency_key` is not null\n              group by `channel`, `idempotency_key`\n            ) as `firsts`\n          )",
+      "create unique index `messages_by_channel_idempotency_claim` on `messages` (`channel`, `idempotency_claim`)"
+    ],
+    "0015-channel-links": [
+      "alter table `messages` add column `parent_channel` varchar(255)",
+      "alter table `messages` add column `parent_message` bigint",
+      "alter table `messages` add column `parent_delivery` bigint",
+      "alter table `messages` add column `parent_generation` integer",
+      "alter table `messages` add column `hops` integer",
+      "create index `messages_by_parent` on `messages` (`parent_message`, `id`)"
+    ],
+    "0016-settled": [
+      "alter table `messages` add column `settled_generation` integer",
+      "create index `messages_by_channel_settled` on `messages` (`channel`, `settled_generation`, `status`)",
+      {
+        "sql": "update `messages` set `settled_generation` = `generation` where (`messages`.`status` in (?, ?, ?) or (`messages`.`status` = ? and not exists (select `deliveries`.`id` from `deliveries` where `deliveries`.`message_id` = `messages`.`id` and `deliveries`.`generation` = `messages`.`generation` and `deliveries`.`status` in (?))))",
+        "parameters": ["filtered", "failed", "cleared", "transformed", "pending"]
+      }
+    ],
+    "0017-delivery-queued-at": ["alter table `deliveries` add column `queued_at` varchar(32)"]
+  },
+  "sqlserver": {
+    "0001-messages-and-deliveries": [
+      "create table \"messages\" (\"id\" bigint identity primary key, \"channel\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"received_at\" nvarchar(32) not null, \"body\" varbinary(max) not null, \"status\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"error\" nvarchar(max) collate Latin1_General_100_BIN2, \"updated_at\" nvarchar(32) not null)",
+      "create index \"messages_by_channel_status\" on \"messages\" (\"channel\", \"status\", \"id\")",
+      "create table \"deliveries\" (\"id\" bigint identity primary key, \"message_id\" bigint not null references \"messages\" (\"id\"), \"channel\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"destination\" integer not null, \"seq\" integer not null, \"body\" varbinary(max) not null, \"status\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"attempts\" integer not null, \"next_attempt_at\" bigint not null, \"last_error\" nvarchar(max) collate Latin1_General_100_BIN2, \"delivered_at\" nvarchar(32))",
+      "create index \"deliveries_by_destination_status\" on \"deliveries\" (\"channel\", \"destination\", \"status\", \"id\")"
+    ],
+    "0002-possible-duplicates": [
+      "alter table \"messages\" add \"dedup_key\" nvarchar(255) collate Latin1_General_100_BIN2",
+      "alter table \"messages\" add \"duplicate_of\" bigint",
+      "create index \"messages_by_channel_dedup_key\" on \"messages\" (\"channel\", \"dedup_key\", \"id\")"
+    ],
+    "0003-operator-and-audit": [
+      "alter table \"messages\" add \"size\" bigint",
+      "alter table \"messages\" add \"generation\" integer default 0 not null",
+      "alter table \"deliveries\" add \"generation\" integer default 0 not null",
+      "create index \"deliveries_by_message\" on \"deliveries\" (\"message_id\", \"status\")",
+      "create table \"audit_log\" (\"id\" bigint identity primary key, \"at\" nvarchar(32) not null, \"actor\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"action\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"outcome\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"channel\" nvarchar(255) collate Latin1_General_100_BIN2, \"message_id\" bigint, \"detail\" nvarchar(max) collate Latin1_General_100_BIN2)",
+      "create index \"audit_log_by_message\" on \"audit_log\" (\"message_id\", \"id\")"
+    ],
+    "0004-idempotency-keys": [
+      "alter table \"messages\" add \"idempotency_key\" nvarchar(255) collate Latin1_General_100_BIN2",
+      "create index \"messages_by_channel_idempotency_key\" on \"messages\" (\"channel\", \"idempotency_key\", \"id\")"
+    ],
+    "0005-send-markers": [
+      "alter table \"deliveries\" add \"sending_at\" bigint",
+      "alter table \"deliveries\" add \"sending_attempt\" integer",
+      "alter table \"deliveries\" add \"interrupted_attempt\" integer"
+    ],
+    "0006-leases": [
+      "create table \"leases\" (\"name\" nvarchar(255) collate Latin1_General_100_BIN2 primary key, \"owner\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"host\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"epoch\" bigint not null, \"since\" bigint not null, \"expires_at\" bigint not null)"
+    ],
+    "0007-schema-info": [
+      "create table \"schema_info\" (\"step\" nvarchar(255) collate Latin1_General_100_BIN2 primary key, \"generation\" integer not null, \"tag\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"min_engine\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"applied_by\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"applied_at\" nvarchar(32) not null)"
+    ],
+    "0008-content-drop": [
+      "alter table \"messages\" add \"content_hash\" nvarchar(255) collate Latin1_General_100_BIN2",
+      "alter table \"messages\" add \"content_dropped_at\" nvarchar(32)"
+    ],
+    "0009-channel-states": [
+      "create table \"channel_states\" (\"channel\" nvarchar(255) collate Latin1_General_100_BIN2 primary key, \"state\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"changed_at\" bigint not null)"
+    ],
+    "0010-message-meta": [
+      "alter table \"messages\" add \"meta\" nvarchar(max) collate Latin1_General_100_BIN2",
+      "create table \"meta_index\" (\"id\" bigint identity primary key, \"message_id\" bigint not null, \"channel\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"index_name\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"key_id\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"tag\" nvarchar(32) collate Latin1_General_100_BIN2 not null)",
+      "create index \"meta_index_by_tag\" on \"meta_index\" (\"channel\", \"index_name\", \"tag\", \"message_id\")",
+      "create index \"meta_index_by_message\" on \"meta_index\" (\"message_id\")"
+    ],
+    "0011-delivery-failed-at": ["alter table \"deliveries\" add \"failed_at\" nvarchar(32)"],
+    "0012-nodes": [
+      "create table \"nodes\" (\"node\" nvarchar(255) collate Latin1_General_100_BIN2 primary key, \"host\" nvarchar(255) collate Latin1_General_100_BIN2 not null, \"pid\" bigint not null, \"started_at\" bigint not null, \"version\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"schema_generation\" integer, \"role\" nvarchar(32) collate Latin1_General_100_BIN2 not null, \"draining\" integer not null, \"stale_after_ms\" bigint not null, \"heartbeat_at\" bigint not null)"
+    ],
+    "0013-destination-keys": [
+      "alter table \"deliveries\" add \"destination_key\" nvarchar(255) collate Latin1_General_100_BIN2",
+      "create index \"deliveries_by_destination_key\" on \"deliveries\" (\"channel\", \"destination_key\", \"status\", \"id\")"
+    ],
+    "0014-idempotency-claims": [
+      "alter table \"messages\" add \"idempotency_claim\" nvarchar(255) collate Latin1_General_100_BIN2",
+      "update \"messages\"\n          set \"idempotency_claim\" = \"idempotency_key\"\n          where \"id\" in (\n            select \"firsts\".\"id\" from (\n              select min(\"id\") as \"id\" from \"messages\"\n              where \"idempotency_key\" is not null\n              group by \"channel\", \"idempotency_key\"\n            ) as \"firsts\"\n          )",
+      "create unique index \"messages_by_channel_idempotency_claim\" on \"messages\" (\"channel\", \"idempotency_claim\") where \"idempotency_claim\" is not null"
+    ],
+    "0015-channel-links": [
+      "alter table \"messages\" add \"parent_channel\" nvarchar(255) collate Latin1_General_100_BIN2",
+      "alter table \"messages\" add \"parent_message\" bigint",
+      "alter table \"messages\" add \"parent_delivery\" bigint",
+      "alter table \"messages\" add \"parent_generation\" integer",
+      "alter table \"messages\" add \"hops\" integer",
+      "create index \"messages_by_parent\" on \"messages\" (\"parent_message\", \"id\")"
+    ],
+    "0016-settled": [
+      "alter table \"messages\" add \"settled_generation\" integer",
+      "create index \"messages_by_channel_settled\" on \"messages\" (\"channel\", \"settled_generation\", \"status\")",
+      {
+        "sql": "update \"messages\" set \"settled_generation\" = \"generation\" where (\"messages\".\"status\" in (@1, @2, @3) or (\"messages\".\"status\" = @4 and not exists (select \"deliveries\".\"id\" from \"deliveries\" where \"deliveries\".\"message_id\" = \"messages\".\"id\" and \"deliveries\".\"generation\" = \"messages\".\"generation\" and \"deliveries\".\"status\" in (@5))))",
+        "parameters": ["filtered", "failed", "cleared", "transformed", "pending"]
+      }
+    ],
+    "0017-delivery-queued-at": ["alter table \"deliveries\" add \"queued_at\" nvarchar(32)"]
+  }
+}
