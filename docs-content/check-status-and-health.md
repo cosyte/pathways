@@ -169,10 +169,13 @@ destination that is down never makes the engine stalled, since the loop keeps st
 retries them and a restart would not bring them back; a standby, and an engine still starting or
 stopping, are always live. A database that does not answer for one message a channel takes in can hold
 that channel's other messages back while the loop goes on, so `/livez` stays `live`: after 30 seconds
-the engine logs it once as [`receive-stalled`](./logs-and-codes.md). One channel's retention delete has no time limit: a channel with a very large
-backlog past its retention period (the first run after a long outage, or after `retention` was
-shortened) can take longer than the bound to delete, and `/livez` answers `stalled` until it is
-done. Run `pathways retention` by hand first in that case. Point a restart policy at `/livez`.
+the engine logs it as [`receive-stalled`](./logs-and-codes.md), and as `receive-resumed` once the
+database has answered. A `receive-stalled` with no `receive-resumed` after it is still going on: look
+for a lock or a lost connection on the database, and restart the engine if it does not end. One
+channel's retention delete has no time limit: a channel with a very large backlog past its retention
+period (the first run after a long outage, or after `retention` was shortened) can take longer than
+the bound to delete, and `/livez` answers `stalled` until it is done. Run `pathways retention` by
+hand first in that case. Point a restart policy at `/livez`.
 
 **Readiness** is 503 until the engine is running, and while it runs when storage cannot be read
 (read at most once a second, and counted unreachable after 5 seconds without an answer; while a read

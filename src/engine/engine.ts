@@ -1031,8 +1031,8 @@ interface RunningChannel {
    * takes a message whose facts are not set yet waits for these before it runs the transform.
    */
   readonly receiving: Map<Promise<void>, number>;
-  /** Whether the message being stored longest was logged as stalled: once, until it settles. */
-  stalled: boolean;
+  /** Those of {@link receiving} logged as stalled, each until it settles. */
+  readonly stalled: Set<Promise<void>>;
   /**
    * The destinations, by index, whose next delivery waits for a retry, which only a full pass makes:
    * a pass for messages just stored does not read them, as each read takes the delivery's body. Every
@@ -1367,7 +1367,7 @@ export class Engine {
           loadFailed: undefined,
           facts: new Map(),
           receiving: new Map(),
-          stalled: false,
+          stalled: new Set(),
           retrying: new Set(),
           settling: undefined,
           factless: undefined,
@@ -2266,20 +2266,23 @@ export class Engine {
   }
 
   /**
-   * Logs once that the store has not answered for a message it was handed {@link RECEIVE_STALL_MS}
-   * ago or more. The channel's other messages may wait for that one, while the loop goes on.
+   * Logs that the store has not answered for a message it was handed {@link RECEIVE_STALL_MS} ago or
+   * more. The channel's other messages may wait for that one, while the loop goes on. One line for
+   * all those found since the last look, with how many there are now: each message counts as new
+   * once, so a stall that begins while another lasts is logged too.
    */
   private warnOfStall(channel: RunningChannel): void {
-    const [began = Number.POSITIVE_INFINITY] = channel.receiving.values();
-    const stalled = this.monotonic() - began >= RECEIVE_STALL_MS;
-    if (stalled && !channel.stalled) {
-      this.options.logger.warn({
-        event: "receive-stalled",
-        channel: channel.config.name,
-        limitMs: RECEIVE_STALL_MS,
-      });
+    const known = channel.stalled.size;
+    for (const [receiving, began] of channel.receiving) {
+      if (this.monotonic() - began >= RECEIVE_STALL_MS) channel.stalled.add(receiving);
     }
-    channel.stalled = stalled;
+    if (channel.stalled.size === known) return;
+    this.options.logger.warn({
+      event: "receive-stalled",
+      channel: channel.config.name,
+      limitMs: RECEIVE_STALL_MS,
+      waiting: channel.stalled.size,
+    });
   }
 
   /** One channel's part of a pass. */
@@ -2748,9 +2751,18 @@ export class Engine {
       // the message from the store before this call has returned waits for its facts.
       let settle!: () => void;
       const receiving = new Promise<void>((resolve) => (settle = resolve));
-      channel.receiving.set(receiving, this.monotonic());
+      const began = this.monotonic();
+      channel.receiving.set(receiving, began);
       const settled = (): void => {
         channel.receiving.delete(receiving);
+        // The last of those logged as stalled: the store has answered for every one.
+        if (channel.stalled.delete(receiving) && channel.stalled.size === 0) {
+          logger.info({
+            event: "receive-resumed",
+            channel: config.name,
+            waitedMs: Math.round(this.monotonic() - began),
+          });
+        }
         settle();
       };
       try {

@@ -209,6 +209,10 @@ These are on `main` and land in the next release:
   frame with a stray start or end byte inside it is now refused whole in the Docker image too, where
   the part before the byte could be delivered, and is logged as `mllp-frame-refused`.
   <!-- changesets: mllp-refused-frames -->
+- **The log says when the database stops answering, and when it answers again.** A message the
+  database has been storing for 30 seconds is logged as `receive-stalled`, with how many wait, and
+  `receive-resumed` follows once it has answered for them all.
+  <!-- changesets: receive-stall-end -->
 
 ---
 
