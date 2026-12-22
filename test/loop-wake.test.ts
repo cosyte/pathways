@@ -172,6 +172,7 @@ async function harness(
     logger,
     env: {},
     now: () => clock.now,
+    monotonic: () => clock.now,
     wait: options.wait?.(clock, from) ?? clock.wait,
     connectors: ({ name }) => ({
       source: from[name] as Listener,
@@ -248,19 +249,29 @@ describe("a message stored while the loop waits", () => {
   it("leaves the store alone once every message is through", async () => {
     const h = await harness({ adt: CHANNEL, lab: CHANNEL });
     await asleep(h);
-    const senders = Object.values(h.from);
-    await Promise.all(names(50).flatMap((name) => senders.map((sender) => sender.send(name))));
+    // The loop is held by the first delivery until all the others are stored, so how many reads they
+    // take does not hang on how fast they came.
+    const [first = "", ...others] = names(50);
+    const release = h.to["adt"]?.hang();
+    await h.from["adt"]?.send(first);
+    await eventually(() => h.to["adt"]?.attempts === 1);
+    const reads = h.calls["nextToTransform"] ?? 0;
+    await Promise.all([
+      ...others.map((name) => h.from["adt"]?.send(name)),
+      ...names(50).map((name) => h.from["lab"]?.send(name)),
+    ]);
+    release?.();
     await eventually(
       () =>
         h.to["adt"]?.sent.length === 50 &&
         h.to["lab"]?.sent.length === 50 &&
         h.clock.parkedUntil(AT + HOUR),
     );
-    // In order on each channel, and one read a message with a few that found nothing, not one pass
-    // for each of the hundred wakes.
+    // In order on each channel, and one read a message with one on each channel that found nothing
+    // more, not one pass for each of the wakes.
     expect(h.to["adt"]?.sent).toEqual(names(50));
     expect(h.to["lab"]?.sent).toEqual(names(50));
-    expect(h.calls["nextToTransform"]).toBeLessThan(115);
+    expect(h.calls["nextToTransform"]).toBe(reads + 49 + 1 + 50 + 1);
     await sleep(20);
     const calls = total(h.calls);
     const waits = h.clock.asked.length;
@@ -441,6 +452,91 @@ describe("the poll beside the wakes", () => {
   });
 });
 
+describe("a destination whose next delivery waits for a retry", () => {
+  /** Hands `count` messages in one by one, each through its transform before the next. */
+  async function pass(h: Harness, from: number, count: number): Promise<void> {
+    for (let at = from; at < from + count; at += 1) {
+      await h.from["adt"]?.send(`SYN-${String(at)}`);
+      await eventually(() => named(h.events, "transformed").length === at);
+    }
+    await eventually(() => h.clock.parkedUntil(h.clock.now + HOUR));
+  }
+
+  it("is not read again until the next full pass, however many messages come", async () => {
+    const h = await harness({ adt: `${CHANNEL}retry: { first: 90m, max: 90m }\n` });
+    const out = h.to["adt"] as Recorder;
+    out.failing = 1;
+    await asleep(h);
+    await pass(h, 1, 1);
+    expect(out.attempts).toBe(1);
+    const failed = h.calls["nextDelivery"];
+    await pass(h, 2, 5);
+    expect(h.calls["nextDelivery"]).toBe(failed);
+    // A full pass that finds it not due yet reads it once, and the messages after that do not.
+    h.clock.advance(HOUR);
+    await eventually(() => h.clock.parkedUntil(AT + 2 * HOUR));
+    const early = (failed ?? 0) + 1;
+    expect(h.calls["nextDelivery"]).toBe(early);
+    await pass(h, 7, 2);
+    expect(h.calls["nextDelivery"]).toBe(early);
+    expect(out.attempts).toBe(1);
+    // Due, it goes, those behind it follow in order, and new messages go at once again.
+    h.clock.advance(HOUR);
+    await eventually(() => out.sent.length === 8 && h.clock.parkedUntil(AT + 3 * HOUR));
+    await pass(h, 9, 1);
+    expect(out.sent).toEqual(names(9));
+  });
+
+  it("goes on after an operator ended that delivery, from the next full pass", async () => {
+    const h = await harness();
+    const out = h.to["adt"] as Recorder;
+    out.failing = 1;
+    await asleep(h);
+    await pass(h, 1, 2);
+    // By another process, which wakes nothing here.
+    const waiting = await h.store.nextDelivery("adt", 0);
+    await h.store.failDelivery(waiting?.id ?? -1, "synthetic");
+    h.clock.advance(HOUR);
+    await eventually(() => out.sent.length === 1 && h.clock.parkedUntil(AT + 2 * HOUR));
+    await pass(h, 3, 1);
+    expect(out.sent).toEqual(["SYN-2", "SYN-3"]);
+  });
+
+  it("is tried when it is due and the channel is stopped and resumed", async () => {
+    const h = await harness();
+    const out = h.to["adt"] as Recorder;
+    out.failing = 1;
+    await asleep(h);
+    await pass(h, 1, 2);
+    h.clock.advance(5_000);
+    await h.engine.command("stop", "adt", ACTOR);
+    await h.engine.command("resume", "adt", ACTOR);
+    await eventually(() => out.sent.length === 2);
+    expect(out.sent).toEqual(names(2));
+    expect(h.clock.now).toBe(AT + 5_000);
+  });
+
+  it("lets new deliveries go ahead with rotate, and is itself left to the next full pass", async () => {
+    const h = await harness({ adt: `${CHANNEL}retry: { rotate: true }\n` });
+    const out = h.to["adt"] as Recorder;
+    out.failing = 1;
+    await asleep(h);
+    await h.from["adt"]?.send("SYN-1");
+    await eventually(() => out.attempts === 1);
+    await h.from["adt"]?.send("SYN-2");
+    await eventually(() => out.sent.length === 1);
+    // Its wait is over, and the next message does not wait behind it either.
+    h.clock.advance(5_000);
+    await h.from["adt"]?.send("SYN-3");
+    await eventually(() => out.sent.length === 2 && h.clock.parkedUntil(AT + HOUR));
+    expect(out.sent).toEqual(["SYN-2", "SYN-3"]);
+    expect(out.attempts).toBe(3);
+    h.clock.advance(HOUR - 5_000);
+    await eventually(() => out.sent.length === 3);
+    expect(out.sent).toEqual(["SYN-2", "SYN-3", "SYN-1"]);
+  });
+});
+
 describe("a message one channel hands another", () => {
   const TARGET = "format: text\nsource:\n  channel: { routed: true, maxPending: 1 }\n";
   const OUT = "destinations:\n  - file: { dir: ../../data/out }\n";
@@ -468,6 +564,32 @@ describe("a message one channel hands another", () => {
     // Each reads the message and then finds nothing more; no other channel is read.
     expect(read).toEqual(["feeder", "feeder", "a-target", "a-target"]);
     expect(h.clock.now).toBe(AT);
+  });
+
+  it("reads a delivery to a full target again at full passes only", async () => {
+    const h = await harness({
+      "a-target": TARGET + OUT,
+      feeder:
+        "format: text\nsource:\n  file: { dir: ../../data/in }\ndestinations:\n  - channel: { name: a-target }\n",
+    });
+    await asleep(h);
+    await h.engine.command("stop", "a-target", ACTOR);
+    await h.from["feeder"]?.send("SYN-1");
+    await h.from["feeder"]?.send("SYN-2");
+    await eventually(
+      () => named(h.events, "hand-off-waiting").length === 1 && h.clock.parkedUntil(AT + HOUR),
+    );
+    const reads = h.calls["nextDelivery"];
+    await h.from["feeder"]?.send("SYN-3");
+    await eventually(
+      () => named(h.events, "transformed").length === 3 && h.clock.parkedUntil(AT + HOUR),
+    );
+    expect(h.calls["nextDelivery"]).toBe(reads);
+    await h.engine.command("resume", "a-target", ACTOR);
+    await eventually(() => h.to["a-target"]?.sent.length === 1);
+    h.clock.advance(HOUR);
+    await eventually(() => h.to["a-target"]?.sent.length === 2);
+    expect(h.to["a-target"]?.sent).toEqual(names(2));
   });
 
   it("wakes the target when a transform routes it, and tries a full target at full passes only", async () => {
@@ -688,6 +810,36 @@ describe("a store that is slow to take one channel's message", () => {
     await eventually(() => h.to["adt"]?.sent.length === 1);
     expect(h.to["adt"]?.sent).toEqual(["SYN-EARLIER"]);
     expect(h.clock.now).toBe(AT);
+    h.commit("SYN-SLOW-2");
+    await second;
+  });
+
+  it("is logged once a stall, by its channel and the limit alone", async () => {
+    const h = await slowStore();
+    const stall = { event: "receive-stalled", channel: "adt", limitMs: 30_000 };
+    const stalls = () =>
+      named(h.events, "receive-stalled").map(({ event, channel, limitMs }) => ({
+        event,
+        channel,
+        limitMs,
+      }));
+    const first = h.from["adt"]?.send("SYN-SLOW-1");
+    h.clock.now += 29_999;
+    await h.engine.tick();
+    expect(stalls()).toEqual([]);
+    h.clock.now += 1;
+    await h.engine.tick();
+    await h.engine.tick();
+    expect(stalls()).toEqual([stall]);
+    h.commit("SYN-SLOW-1");
+    await first;
+    // Another, later: not logged while it is young, and then once more.
+    const second = h.from["adt"]?.send("SYN-SLOW-2");
+    await h.engine.tick();
+    expect(stalls()).toEqual([stall]);
+    h.clock.now += 30_000;
+    await h.engine.tick();
+    expect(stalls()).toEqual([stall, stall]);
     h.commit("SYN-SLOW-2");
     await second;
   });
