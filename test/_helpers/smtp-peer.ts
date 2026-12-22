@@ -102,6 +102,7 @@ function converse(start: Socket, options: PeerOptions, taken: Taken[], commands:
   let buffered = "";
   let from = "";
   let to: string[] = [];
+  let named = false;
   let inData = false;
   let data = "";
   let login: "user" | "password" | undefined;
@@ -180,7 +181,10 @@ function converse(start: Socket, options: PeerOptions, taken: Taken[], commands:
       }
       from = /<([^>]*)>/.exec(line)?.[1] ?? "";
       to = [];
+      named = (options.mail ?? 250) < 400;
       send(`${String(options.mail ?? 250)} ok`);
+    } else if (verb === "RCPT" && !named) {
+      send("503 no sender");
     } else if (verb === "RCPT") {
       const address = /<([^>]*)>/.exec(line)?.[1] ?? "";
       const code = options.rcpt?.(address) ?? 250;
@@ -189,7 +193,8 @@ function converse(start: Socket, options: PeerOptions, taken: Taken[], commands:
     } else if (verb === "DATA" && options.hangUpAtData === true) {
       socket.end();
     } else if (verb === "DATA") {
-      const code = options.data ?? 354;
+      // Only a pipelining client sends DATA with no recipient taken: refused (RFC 2920 section 3.1).
+      const code = options.data ?? (to.length === 0 ? 554 : 354);
       send(`${String(code)} go on`);
       if (code === 354) {
         inData = true;
