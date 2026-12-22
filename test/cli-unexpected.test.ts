@@ -1,7 +1,7 @@
 // The pathways command when a layer below it fails in a way that layer does not promise: the project
 // loader, the store opener and the engine are wrapped here so a test can make one of them fail. The
 // command never reports such a failure by its text, and never swallows one it cannot name.
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -116,6 +116,9 @@ describe("the pathways command, when a layer below fails unexpectedly", () => {
     "says a MySQL login needs TLS when %j cannot open the store for want of it",
     async (argv, opener) => {
       const root = await project();
+      // verify opens nothing where SQLite has no file.
+      await mkdir(join(root, ".pathways"), { recursive: true });
+      await writeFile(join(root, ".pathways", "pathways.db"), "");
       vi.mocked<(...args: never[]) => Promise<unknown>>(opener).mockRejectedValueOnce(
         new StorageError("open", refusal()),
       );
