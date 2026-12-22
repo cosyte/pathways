@@ -163,3 +163,5 @@ is never passed on garbled.
 
 Open an issue on [the repository](https://github.com/cosyte/pathways/issues) with the command, the
 error line and the exit code. Never paste a message's content, a token or a key: use synthetic data.
+[Collect information for support](./collect-support-information.md) lists what else helps, and how to
+collect it without patient data.

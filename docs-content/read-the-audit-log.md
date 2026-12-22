@@ -97,11 +97,126 @@ Channels' own hooks do not receive audit events: only the engine-wide hooks in `
 hook that fails or runs past its time limit is logged, and the action and its entry stand. The
 built-in webhook can forward entries too; see [Add lifecycle hooks](./add-lifecycle-hooks.md).
 
+### Forward it out of the database
+
+A copy on another system is the one a database administrator cannot change. The hook above and the
+built-in webhook each send an entry once. A call that fails is logged as `hook-failed` and is not
+tried again, and each command an operator runs calls the hooks from its own process, so a file named
+there must be one that operator can write.
+
+To miss nothing, also read the log on a schedule, from a machine that ships what it gets:
+
+```bash
+npx pathways audit --since 2h --limit 1000 --json > audit-entries.json
+```
+
+Run it every hour. The runs overlap, so an entry comes more than once: keep the first of each `id`.
+When a run returns 1,000 entries, read on with `--before` and the lowest `id` it returned.
+
+## Give each operator an account of their own
+
+An entry's actor is the operating system user that ran the command. If everyone signs in as one user,
+or runs commands in the engine's container, every entry names that user, and the log cannot say who
+looked at a message.
+
+**On a host**, give each operator their own account, and have them run `pathways` as themselves, never
+through a shared account. The actor is then their account name. An operator needs to read the project
+folder and the secrets it names, and to reach the database server. With SQLite they would also need to
+write the database file, so use a database server when several people operate the engine.
+
+**In a container**, every command runs as the image's user, and every entry says `nonroot`. Run the
+command under the operator's own user id instead, with `--user`. The image has no account of that id,
+so the entry names the number, such as `uid 10042`. Who may run `docker` can choose any id, so do not
+hand out Docker itself. Let operators run one script through `sudo`, which sets `SUDO_UID` itself:
+
+```sh title="/usr/local/sbin/pathways-operator"
+#!/bin/sh
+exec docker compose --project-directory /srv/pathways exec --user "$SUDO_UID:$SUDO_GID" \
+  pathways /nodejs/bin/node /app/dist/bin/pathways.mjs "$@"
+```
+
+```text title="/etc/sudoers.d/pathways"
+%pathways-operators ALL=(root) NOPASSWD: /usr/local/sbin/pathways-operator
+```
+
+`sudo pathways-operator messages --status failed` then writes an entry that names the caller. It
+works with a database server, as in the starter's `compose.yaml`.
+
+Two limits:
+
+- `pathways channel` works only as the user the engine runs as, since
+  [the control socket](./pause-stop-and-reload-a-channel.md#the-control-socket) lets no one else in.
+  In a container those entries name `nonroot`. The log `sudo` keeps says who ran them, if they go
+  through a script of their own.
+- `kubectl exec` has no choice of user. Run operator commands from a host with accounts, as above, or
+  from a pod of their own with `runAsUser`. The cluster's audit log says who started it.
+
+The actor is what the operating system says, so it is as good as the accounts are. Anyone who holds the
+database URL can write an entry with any actor in it.
+
 ## Keep it append-only
 
-Pathways never changes an entry, but a database login can. Database permissions that keep
-`audit_log` append-only for everyone else, and keeping, reviewing and forwarding the record, are
-yours to set up.
+Pathways never changes an entry, but a database login can. So use two logins: one that owns the
+tables, which only `pathways migrate` uses, and one for the engine and the operators, which may add
+audit entries and read them, and not change or delete them. An owner can always give itself the right
+back, which is why the engine must not be the owner.
+
+1. As the owner, make the tables:
+
+   ```bash
+   PATHWAYS_DATABASE_URL="$OWNER_URL" npx pathways migrate
+   ```
+
+2. As an administrator, create the login `pathways_engine`, and give it these permissions. The
+   database is `pathways` here.
+
+   On PostgreSQL, in the database:
+
+   ```sql title="postgres-grants.sql"
+   BEGIN;
+   GRANT USAGE ON SCHEMA public TO pathways_engine;
+   GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pathways_engine;
+   GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO pathways_engine;
+   REVOKE UPDATE, DELETE ON audit_log FROM pathways_engine;
+   COMMIT;
+   ```
+
+   On MySQL and MariaDB a permission on the whole database cannot be taken back for one table, so name
+   each table:
+
+   ```sql title="mysql-grants.sql"
+   GRANT SELECT, INSERT, UPDATE, DELETE ON pathways.messages TO 'pathways_engine'@'%';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON pathways.deliveries TO 'pathways_engine'@'%';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON pathways.meta_index TO 'pathways_engine'@'%';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON pathways.channel_states TO 'pathways_engine'@'%';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON pathways.leases TO 'pathways_engine'@'%';
+   GRANT SELECT, INSERT, UPDATE, DELETE ON pathways.nodes TO 'pathways_engine'@'%';
+   GRANT SELECT, INSERT ON pathways.audit_log TO 'pathways_engine'@'%';
+   GRANT SELECT ON pathways.schema_info TO 'pathways_engine'@'%';
+   GRANT SELECT ON pathways.kysely_migration TO 'pathways_engine'@'%';
+   ```
+
+   On SQL Server, in the database, where a denial wins over every grant:
+
+   ```sql title="sqlserver-grants.sql"
+   ALTER ROLE db_datareader ADD MEMBER pathways_engine;
+   ALTER ROLE db_datawriter ADD MEMBER pathways_engine;
+   DENY UPDATE, DELETE ON dbo.audit_log TO pathways_engine;
+   ```
+
+3. Start the engine with the URL of `pathways_engine`, and with `--no-migrate`, since this login cannot
+   change the schema.
+
+On an [upgrade](./upgrade-pathways.md), run steps 1 and 2 again before you start the new version: a new
+table needs its permissions, on MySQL and MariaDB a line of its own.
+
+SQLite has no logins. Whoever can write the file can change the log, so there the forwarded copy is
+the only one that holds.
+
+These permissions stop the engine's login, and whoever takes it. They do not stop the owner or an
+administrator of the server. Our tests run the engine and the operator commands under exactly these
+permissions on PostgreSQL, MySQL, MariaDB, and SQL Server, and check that a change to an entry is
+refused.
 
 ## Related
 

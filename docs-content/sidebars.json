@@ -57,7 +57,8 @@
         "stop-and-upgrade-a-node",
         "run-in-docker",
         "run-with-docker-compose",
-        "deploy-the-image"
+        "deploy-the-image",
+        "collect-support-information"
       ]
     },
     {
