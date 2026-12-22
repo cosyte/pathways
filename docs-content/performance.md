@@ -30,15 +30,16 @@ It runs on SQLite by default, or on PostgreSQL, MySQL or SQL Server at an admini
 creates a database of its own and drops it afterwards.
 
 What dominates is durable commits. With the default settings and one destination, each message takes
-four, each a transaction that reaches the disk: the message is stored, its outputs are recorded, its
-delivery is marked as sending before the send (the marker that flags a resend after a crash), and
-then marked delivered. Each further destination adds two more, and `resendFlag: false` saves the
-marker, one for each destination. On SQLite each commit waits for the disk to flush it, in the
-engine's own thread, one after another ([what that keeps safe](./delivery-and-errors.md#what-survives-a-crash)),
-so the time one flush takes bounds how many messages a second an engine moves, and a slow disk (a
-spinning disk, some network volumes) lowers that bound a great deal. A checkpoint, which copies the
-write-ahead log into the database file, adds flushes of its own now and then. Releases that flushed
-SQLite only at a checkpoint have higher figures on a real disk, which do not compare.
+five, each a transaction that reaches the disk: the message is stored, its outputs are recorded, its
+delivery is marked as sending before the send (the marker that flags a resend after a crash), then
+marked delivered, and the message is recorded as settled once its last delivery ends. Each further
+destination adds two more, and `resendFlag: false` saves the marker, one for each destination. On
+SQLite each commit waits for the disk to flush it, in the engine's own thread, one after another
+([what that keeps safe](./delivery-and-errors.md#what-survives-a-crash)), so the time one flush
+takes bounds how many messages a second an engine moves, and a slow disk (a spinning disk, some
+network volumes) lowers that bound a great deal. A checkpoint, which copies the write-ahead log into
+the database file, adds flushes of its own now and then. Releases that flushed SQLite only at a
+checkpoint have higher figures on a real disk, which do not compare.
 
 So the disk under the database matters more than the CPU, and a figure from one machine is context
 for that machine, not a promise for another. The benchmark puts SQLite's file in the system

@@ -88,10 +88,9 @@ What the flag does not cover:
 - **Migration `0005-send-markers` has no rollback step.** It only adds three columns that may be
   null, and nothing in Pathways removes them.
 
-The marker costs one more write per attempt. On a GitHub runner, two runs of the same comparison
-put it between about 1% and 5% for `pathways start --once` with a single 1 MiB message on SQLite,
-and about 1.5% to 2% on 100 small HL7 v2 messages, under the comparison's 3% regression threshold
-both times. A channel that would rather save it sets
+The marker costs one more commit per attempt, which on SQLite waits for one more flush of the disk:
+one of the five commits a message with one destination takes
+([Performance](./performance.md#the-benchmark)). A channel that would rather save it sets
 `resendFlag: false` (in `defaults:` or its `channel.yaml`); then no marker is written, and a resend
 after a crash goes out unflagged, as it did before.
 

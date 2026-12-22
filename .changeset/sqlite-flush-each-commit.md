@@ -8,4 +8,4 @@ Before, a commit on SQLite reached the operating system but was flushed to the d
 
 Now every connection Pathways opens to a SQLite file, a new or an existing one, runs with `synchronous = FULL`, and with `fullfsync` on, which macOS needs for a flush to reach the disk. The folders made for a new database are flushed too. An existing file needs no migration. PostgreSQL, MySQL, MariaDB and SQL Server are unchanged: the server's own settings decide.
 
-SQLite may be slower, and on a slow disk much slower: a message with one destination takes four commits, and each now waits for the disk. A disk or network volume that reports a flush it has not made can still lose the last commits in a power cut.
+SQLite may be slower, and on a slow disk much slower: a message with one destination takes five commits, and each now waits for the disk. A disk or network volume that reports a flush it has not made can still lose the last commits in a power cut.
