@@ -28,6 +28,7 @@ version is 0.0.x, and a release may still change a key or an API, which its chan
 - [Why this exists](#why-this-exists)
 - [Status](#status)
 - [What the latest release ships](#what-the-latest-release-ships)
+- [In the next release](#in-the-next-release)
 - [Install](#install)
 - [Usage](#usage)
 - [Documentation](#documentation)
@@ -186,6 +187,16 @@ What follows is in the latest release, the one on npm:
   as, in place of a password, for `pathways start` and `pathways migrate`. The URL names the
   database user and holds no password; a token is asked for again before it expires, and none
   reaches a log or an error.
+
+---
+
+## In the next release
+
+These are on `main` and land in the next release:
+
+- **A refused MySQL login says what to do.** When a MySQL login fails with
+  `PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`, `pathways` names the setting to change beside the code.
+  <!-- changesets: mysql-login-needs-tls -->
 
 ---
 
