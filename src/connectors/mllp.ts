@@ -512,7 +512,8 @@ export class MllpSource implements SourceConnector {
     const onAbort = (): void => {
       const drainTimeoutMs = this.options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
       conn.stopReading();
-      void conn.close({ drainTimeoutMs });
+      // Within the connection's own drain timeout, set above to the same time.
+      void conn.close();
       setTimeout(() => socket.destroy(), drainTimeoutMs).unref();
     };
     /* v8 ignore next -- a stop that lands between the connection opening and this line */
@@ -590,8 +591,8 @@ export class MllpSource implements SourceConnector {
     conn.on("stateChange", ({ from, to }: { readonly from: string; readonly to: string }) => {
       // DISCONNECTED is the sender's own close, or ours with every message answered.
       const cutOff = to === "CLOSED" && from !== "DISCONNECTED";
-      const hungUp = to === "DISCONNECTED" && from === "DRAINING";
-      if (!cutOff && !hungUp) return;
+      // Any other end of a connection that was closing is the sender hanging up meanwhile.
+      if (!cutOff && from !== "DRAINING") return;
       if (state.closed || state.queued === 0) return;
       if (cutOff) state.closed = true;
       this.report("warn", "mllp-closed-unanswered", { messages: state.queued });
