@@ -201,11 +201,9 @@ These are on `main` and land in the next release:
   <!-- changesets: runtime-dependency-updates -->
 - **An MLLP message that was stored is answered, whatever comes behind it.** When a sender puts a
   message and bytes the source cannot read in the same write, the source answers the message before
-  it closes the connection. Before, it closed at once, so the sender sent a stored message again.
-  <!-- changesets: mllp-refused-frames -->
-- **An MLLP frame with a stray start or end byte inside it is refused whole.** Nothing of it is
-  stored or answered, and the engine logs `mllp-frame-refused` and counts it in the metrics. Before,
-  the Docker image could store and deliver the part of the message before the stray byte.
+  it closes the connection. Before, it closed at once, so the sender sent a stored message again. A
+  frame with a stray start or end byte inside it is now refused whole in the Docker image too, where
+  the part before the byte could be delivered, and is logged as `mllp-frame-refused`.
   <!-- changesets: mllp-refused-frames -->
 
 ---

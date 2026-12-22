@@ -30,8 +30,8 @@ export type SourceAckCode = "AA" | "AE" | "AR";
  * Why an MLLP source answers as it does: `stored` (the message is durable or, on a channel that
  * stores nothing, every destination accepted it), `store-failed` (it could not be stored, and
  * `onStoreFailure` asked for an ACK), `unreadable` (it was stored, marked failed, because it has no
- * usable header), or `rejected` (on a channel that stores nothing, the transform
- * failed or a destination rejected it, so sending it again will not help; answered `AE`).
+ * usable header), or `rejected` (on a channel that stores nothing, the transform failed or a
+ * destination rejected it, so sending it again will not help; answered `AE`).
  *
  * @example
  * ```ts

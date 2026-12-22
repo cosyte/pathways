@@ -338,9 +338,8 @@ export class MllpSource implements SourceConnector {
       return;
     }
     const server = createServer({
-      onMessage: (payload, meta, conn) => {
-        this.accept(sink, payload, meta, conn);
-      },
+      // The server holds the connection open for the promise this returns.
+      onMessage: (payload, meta, conn) => this.accept(sink, payload, meta, conn),
       // The host is the operator's own setting, so binding every interface is theirs to choose.
       allowWildcardBind: true,
       maxConnections: this.options.maxConnections ?? DEFAULT_MLLP_MAX_CONNECTIONS,
@@ -402,8 +401,8 @@ export class MllpSource implements SourceConnector {
     // A dialled connection closes the same way: its close waits for its own work, cut off at the
     // timeout (the abort handler in `read`).
     this.dialling?.abort();
-    // Each connection's close waits for its own work (`holdOpenFor`, in `accept`), and the server
-    // cuts off whatever is still open at the timeout.
+    // Each connection's close waits for its own work (what `accept` returns), and the server cuts
+    // off whatever is still open at the timeout.
     await server?.close({ drainTimeoutMs: timeoutMs });
     // A store cut off at the timeout may still be under way: it is waited for no longer than that.
     const waited = new AbortController();
@@ -476,7 +475,7 @@ export class MllpSource implements SourceConnector {
       this.refusedFrame(error);
     });
     conn.on("message", (event: MessageMeta & { readonly payload: Buffer }) => {
-      this.accept(sink, event.payload, event, conn);
+      conn.holdOpenFor(this.accept(sink, event.payload, event, conn));
     });
     const { receiveTimeoutMs } = this.options;
     let idle: NodeJS.Timeout | undefined;
@@ -498,7 +497,7 @@ export class MllpSource implements SourceConnector {
       });
     });
     // A stop closes the connection once the message it is handling has been stored and answered
-    // (`holdOpenFor`, in `accept`), and cuts it off at `drainTimeoutMs`. One that came as the stop
+    // (`holdOpenFor`, above), and cuts it off at `drainTimeoutMs`. One that came as the stop
     // began is closed at once.
     const onAbort = (): void => {
       void conn.close({
@@ -515,8 +514,19 @@ export class MllpSource implements SourceConnector {
     return closed;
   }
 
-  private accept(sink: MessageSink, payload: Buffer, meta: MessageMeta, conn: Connection): void {
-    if (this.stopping) return;
+  /**
+   * Queues one message behind those its connection already brought, and resolves once it is stored
+   * and answered, or was not and never will be. A close of the connection (the source stopping, or
+   * bytes behind this message that cannot be read) must wait for that, or the sender would send a
+   * stored message again; the connection's drain timeout cuts the wait off. Never rejects.
+   */
+  private accept(
+    sink: MessageSink,
+    payload: Buffer,
+    meta: MessageMeta,
+    conn: Connection,
+  ): Promise<void> {
+    if (this.stopping) return Promise.resolve();
     let state = this.states.get(conn);
     if (state === undefined) {
       const { remoteAddress } = conn.getStats();
@@ -549,12 +559,9 @@ export class MllpSource implements SourceConnector {
         }
       });
     current.tail = task;
-    // A close (the source stopping, or bytes behind this message that the connection cannot read)
-    // waits for this message to be stored and answered, or the sender would send it again. The
-    // connection's drain timeout cuts that wait off.
-    conn.holdOpenFor(task);
     this.pending.add(task);
     void task.then(() => this.pending.delete(task));
+    return task;
   }
 
   /**
