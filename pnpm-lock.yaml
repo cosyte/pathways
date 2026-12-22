@@ -87,8 +87,8 @@ importers:
         specifier: ^0.1.4
         version: 0.1.8(fast-check@4.11.1)
       '@cosyte/transform':
-        specifier: ^0.2.4
-        version: 0.2.6(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.1(fast-check@4.11.1))
+        specifier: ^0.3.0
+        version: 0.3.0(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.1(fast-check@4.11.1))
       '@cosyte/tsconfig':
         specifier: ^0.1.2
         version: 0.1.4
@@ -129,8 +129,8 @@ importers:
         specifier: 3.0.1
         version: 3.0.1
       mysql2:
-        specifier: 3.25.0
-        version: 3.25.0(@types/node@24.19.5)
+        specifier: 3.27.0
+        version: 3.27.0(@types/node@24.19.5)
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -725,12 +725,12 @@ packages:
     peerDependencies:
       fast-check: ^3.0.0 || ^4.0.0
 
-  '@cosyte/transform@0.2.6':
-    resolution: {integrity: sha512-Q/jaezX7J+sRaIL8HixB5tpsPI7bqBec6Y5oDOtjIxEiGMaOohMMZcDL0qzxlLCwMXCvZI+Q8jHQdboD9wZKeQ==}
+  '@cosyte/transform@0.3.0':
+    resolution: {integrity: sha512-PpbBL29TVWFtNAaCeNKTyFWwPnQXqth88HqiOZhCd7sTe8FsatJs43lfVwRlJpT1McwTzcbO1PyuLtj2k9zFPQ==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
-      '@cosyte/fhir': ^0.1.12
-      '@cosyte/hl7': ^0.1.8
+      '@cosyte/fhir': ^0.2.0
+      '@cosyte/hl7': ^0.2.0
 
   '@cosyte/tsconfig@0.1.4':
     resolution: {integrity: sha512-B+eL5Mc1Gv/qYwmjbcWAIOcnogeHttQ2iwZMmfgDjHXvtCcrWR4tx1ZwhHNAJuyKbC3G+xfr5UMXKbT/sf3OKg==}
@@ -2704,8 +2704,8 @@ packages:
     resolution: {integrity: sha512-dkEJPVvun4FryqBmZ5KhDo0K9iDXAwn08tMLDinNdRBNPcYEDiWYysLcc6k3mjTMlbP9KyylvRpd4wFtwrT9rw==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  mysql2@3.25.0:
-    resolution: {integrity: sha512-uImBgrg4QjhwsTPT345hT0hBV55/QVX14AaO9J2H9qpVck6OCJ6w/j4tARZLdR0O0K91qtoE1C8YfTqg/I3j+A==}
+  mysql2@3.27.0:
+    resolution: {integrity: sha512-KpQtTHxL5zxnAgkxeTGxqD7IJozLIXleWLXw814ic07jY/+1N6r2CFjdvzdwGmN8hmKRbkFzWSPigEhpubliLw==}
     engines: {node: '>= 8.0'}
     peerDependencies:
       '@types/node': '>= 8'
@@ -4440,7 +4440,7 @@ snapshots:
     dependencies:
       fast-check: 4.11.1
 
-  '@cosyte/transform@0.2.6(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.1(fast-check@4.11.1))':
+  '@cosyte/transform@0.3.0(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.1(fast-check@4.11.1))':
     dependencies:
       '@cosyte/fhir': 0.2.1(fast-check@4.11.1)
       '@cosyte/hl7': 0.2.1(fast-check@4.11.1)
@@ -6244,7 +6244,7 @@ snapshots:
 
   mute-stream@3.0.0: {}
 
-  mysql2@3.25.0(@types/node@24.19.5):
+  mysql2@3.27.0(@types/node@24.19.5):
     dependencies:
       '@types/node': 24.19.5
       aws-ssl-profiles: 1.1.2
