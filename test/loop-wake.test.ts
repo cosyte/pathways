@@ -52,6 +52,8 @@ const names = (count: number, prefix = "SYN"): string[] =>
 
 /** A source that listens: the test hands messages to its sink, as a sender would. */
 class Listener implements SourceConnector {
+  /** Set by a test whose source polls as well. */
+  poll?: () => Promise<void>;
   private sink: MessageSink | undefined;
 
   start(sink: MessageSink): Promise<void> {
@@ -443,15 +445,28 @@ describe("a message one channel hands another", () => {
   const TARGET = "format: text\nsource:\n  channel: { routed: true, maxPending: 1 }\n";
   const OUT = "destinations:\n  - file: { dir: ../../data/out }\n";
 
-  it("wakes the target when a destination hands it over, though its turn has passed", async () => {
-    const h = await harness({
+  it("wakes the target alone when a destination hands it over, though its turn has passed", async () => {
+    const read: string[] = [];
+    const channels = {
       "a-target": TARGET + OUT,
       feeder:
         "format: text\nsource:\n  file: { dir: ../../data/in }\ndestinations:\n  - channel: { name: a-target }\n",
+      lab: CHANNEL,
+    };
+    const h = await harness(channels, {
+      instead: (store) => ({
+        nextToTransform: (channel) => {
+          read.push(channel);
+          return store.nextToTransform(channel);
+        },
+      }),
     });
     await asleep(h);
+    read.length = 0;
     await h.from["feeder"]?.send("SYN-1");
-    await eventually(() => h.to["a-target"]?.sent.length === 1);
+    await eventually(() => h.to["a-target"]?.sent.length === 1 && h.clock.parkedUntil(AT + HOUR));
+    // Each reads the message and then finds nothing more; no other channel is read.
+    expect(read).toEqual(["feeder", "feeder", "a-target", "a-target"]);
     expect(h.clock.now).toBe(AT);
   });
 
@@ -572,6 +587,24 @@ describe("a channel that is held", () => {
     expect(total(h.calls)).toBe(calls);
     expect(h.to["adt"]?.sent).toEqual([]);
   }, 20_000);
+});
+
+describe("a poll that fails", () => {
+  it("ends the run when it fails during a delivery of a pass a message woke", async () => {
+    const h = await harness();
+    let fail!: (error: Error) => void;
+    const source = h.from["adt"] as Listener;
+    source.poll = () => new Promise((_, reject) => (fail = reject));
+    const { running } = await asleep(h);
+    const release = h.to["adt"]?.hang();
+    await source.send("SYN-1");
+    await eventually(() => h.to["adt"]?.attempts === 1);
+    fail(Object.assign(new Error("synthetic"), { code: "ESYNTH" }));
+    await sleep(20);
+    release?.();
+    await expect(running).rejects.toMatchObject({ code: "ESYNTH" });
+    expect(h.clock.now).toBe(AT);
+  });
 });
 
 describe("a stop", () => {
