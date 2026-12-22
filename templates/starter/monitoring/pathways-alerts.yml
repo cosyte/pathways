@@ -8,6 +8,9 @@
 #       authorization: { type: Bearer, credentials_file: /etc/prometheus/pathways-health-token }
 #       static_configs: [{ targets: ["127.0.0.1:9090"] }]
 #
+# Prometheus itself listens on port 9090 by default, as the health endpoint does here. On one machine,
+# move one of the two: health.port, or --web.listen-address of Prometheus.
+#
 # What each alert means and what to do: https://docs.cosyte.com/pathways/watch-the-engine
 #
 # The labels name a channel and a destination, never a message or a patient.

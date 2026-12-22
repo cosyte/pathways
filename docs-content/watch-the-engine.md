@@ -157,7 +157,7 @@ A `livenessProbe` on `/livez` is all it takes: the kubelet ends a container whos
 failing, SIGTERM first, and starts it again. See the
 [deployment on the stop and upgrade page](./stop-and-upgrade-a-node.md#kubernetes). Never point the
 liveness probe at `/readyz`, or a database that is down restarts every engine. The kubelet also
-limits each container's log (`containerLogMaxSize`, 10 MiB, and `containerLogMaxFiles`, 5, by
+limits each container's log (`containerLogMaxSize: 10Mi` and `containerLogMaxFiles: 5` by
 default).
 
 ## Related
