@@ -85,16 +85,16 @@ for (const database of MYSQL_SERVERS) {
       }
     });
 
-    // What the store did before: mysql2's query() writes each value into the SQL text, escaped
-    // for the default mode, and under NO_BACKSLASH_ESCAPES the server keeps the escapes.
+    // What the store did before: mysql2's query() wrote each value into the SQL text, escaped for
+    // the default mode, and under NO_BACKSLASH_ESCAPES the server keeps the escapes. mysql2 3.25.0
+    // escapes for the server's mode instead, so the text here carries the default mode's escape.
     it("shows that a value escaped on the client comes back changed under the same mode", async () => {
       const { url } = await freshDatabase(database);
       const connection = await mysql2.createConnection({ uri: url });
       try {
         await connection.query(NO_BACKSLASH_ESCAPES);
         await connection.query("create table synthetic_values (v text not null)");
-        const value = "a\\b";
-        await connection.query("insert into synthetic_values (v) values (?)", [value]);
+        await connection.query(String.raw`insert into synthetic_values (v) values ('a\\b')`);
         const [rows] = await connection.query("select v from synthetic_values");
         expect((rows as { v: string }[])[0]?.v).toBe("a\\\\b");
       } finally {

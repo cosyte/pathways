@@ -133,7 +133,7 @@
     "csv-parse": "6.1.0",
     "fast-check": "4.10.2",
     "hdr-histogram-js": "3.0.0",
-    "mysql2": "3.24.6",
+    "mysql2": "3.25.0",
     "pg": "8.23.1",
     "simple-git-hooks": "2.14.0",
     "ssh2": "1.17.0",
@@ -196,7 +196,7 @@
   "pnpm": {
     "overrides": {
       "esbuild@>=0.27.3 <0.28.2": "0.28.2",
-      "minimatch@>=7.0.0 <11.0.1": "11.0.5",
+      "minimatch@>=7.0.0 <11.0.10": "11.0.10",
       "typedoc>minimatch": "10.2.6"
     }
   }
