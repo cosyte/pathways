@@ -291,6 +291,60 @@ describe("an MLLP source with replyTo", () => {
   });
 });
 
+describe("an MLLP source that dials out, reading a frame it refuses", () => {
+  it("answers the message before it, stores nothing of it, and says so in the log", async () => {
+    const stray = frame(MSG(2));
+    stray[stray.indexOf("TESTPATIENT", 0, "latin1")] = 0x0b;
+    const peer = await startPeer({
+      onConnection: ({ socket }, index) => {
+        if (index === 0) socket.write(Buffer.concat([frame(MSG(1)), stray]));
+      },
+    });
+    const { sink, stored, downs } = recorder(50);
+    const slow: MessageSink = {
+      ...sink,
+      receive: async (body, options) => {
+        await sleep(100);
+        return sink.receive(body, options);
+      },
+    };
+    const { events } = await startSource(slow, {
+      connect: { host: "127.0.0.1", port: peer.port },
+    });
+    await until(() => peer.connections.length === 2);
+
+    expect(peer.connections[0]?.frames.map((ack) => msaOf(ack))).toEqual([["AA", "MSG00001"]]);
+    expect(stored).toEqual([MSG(1)]);
+    expect(downs.map(({ code }) => code)).toEqual(["MLLP_PAYLOAD_CONTAINS_VT"]);
+    expect(events.filter((e) => e.level === "warn")).toEqual([
+      {
+        level: "warn",
+        event: "mllp-frame-refused",
+        code: "MLLP_PAYLOAD_CONTAINS_VT",
+        byteOffset: frame(MSG(1)).length + stray.indexOf(0x0b, 1),
+      },
+    ]);
+  });
+
+  it("gives up the wait for a store that never answers once drainTimeoutMs is up", async () => {
+    const stray = frame(MSG(2));
+    stray[stray.indexOf("TESTPATIENT", 0, "latin1")] = 0x0b;
+    const peer = await startPeer({
+      onConnection: ({ socket }, index) => {
+        if (index === 0) socket.write(Buffer.concat([frame(MSG(1)), stray]));
+      },
+    });
+    const { sink } = recorder(50);
+    await startSource(
+      { ...sink, receive: () => new Promise<number>(() => undefined) },
+      { connect: { host: "127.0.0.1", port: peer.port }, drainTimeoutMs: 200 },
+    );
+    await until(() => peer.connections.length === 2);
+    expect(peer.connections).toHaveLength(2);
+    expect(peer.connections[0]?.frames).toEqual([]);
+  });
+});
+
 describe("sendOnce", () => {
   // Windows takes the whole write into its own buffers on loopback, so a peer that never reads
   // cannot hold it up there; Linux and macOS stop the write once the peer's window is full.

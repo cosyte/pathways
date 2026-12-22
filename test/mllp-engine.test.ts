@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { run } from "../src/cli.js";
 import { ConfigError, loadProject } from "../src/config/load.js";
 import { Engine } from "../src/engine/engine.js";
+import { EngineMetrics } from "../src/engine/metrics.js";
 import { Store, type MessageStore } from "../src/storage/store.js";
 import {
   ADT_A01,
@@ -82,6 +83,7 @@ interface Running {
 async function startEngine(
   files: Record<string, string>,
   wrapStore?: (store: Store) => MessageStore,
+  metrics?: EngineMetrics,
 ): Promise<Running> {
   const root = await makeProject({ "channels/adt/transform.ts": LAB_TRANSFORM, ...files });
   const project = await loadProject(root);
@@ -94,6 +96,7 @@ async function startEngine(
     store: wrapStore?.(store) ?? store,
     logger,
     now: () => clock.now,
+    ...(metrics === undefined ? {} : { metrics }),
   });
   engines.push(engine);
   await engine.start();
@@ -108,11 +111,12 @@ async function startOnPort(
   files: (port: number) => Record<string, string>,
   wrapStore?: (store: Store) => MessageStore,
   pick?: PickOptions["pick"],
+  metrics?: EngineMetrics,
 ): Promise<Running & { readonly port: number }> {
   return onPickedPorts(
     1,
     async ([port = 0]) => {
-      const running = await startEngine(files(port), wrapStore);
+      const running = await startEngine(files(port), wrapStore, metrics);
       await sourceListening(running.engine, "adt");
       return { ...running, port };
     },
@@ -231,6 +235,41 @@ describe("an MLLP channel", () => {
         problem: "HL7_NO_MSH_SEGMENT",
       }),
     );
+  });
+
+  it("logs a frame with a stray framing byte and counts it as refused, and stores nothing of it", async () => {
+    const receiver = await peer(answering);
+    const metrics = new EngineMetrics([{ name: "adt", destinations: 1 }]);
+    const { port, engine, store, events, lines } = await startOnPort(
+      (port) => ({ "channels/adt/channel.yaml": plaintextChannel(port, receiver.port) }),
+      undefined,
+      undefined,
+      metrics,
+    );
+    const stray = ADT_A08.replace("TESTPATIENT", "\u000bTESTPATIENT");
+    const write = Buffer.from(`\u000b${ADT_A01}\u001c\r\u000b${stray}\u001c\r`, "latin1");
+    const { replies, closed } = await exchange(port, [write], { replies: 2 });
+    await engine.tick();
+
+    expect(replies.map(msaOf)).toEqual([["AA", "MSG00001"]]);
+    expect(closed).toBe(true);
+    expect(receiver.received).toHaveLength(1);
+    expect(await store.message(2)).toBeUndefined();
+    expect(events.filter((e) => e.event === "mllp-frame-refused")).toEqual([
+      expect.objectContaining({
+        level: 40,
+        channel: "adt",
+        code: "MLLP_PAYLOAD_CONTAINS_VT",
+        byteOffset: write.indexOf("TESTPATIENT", ADT_A01.length + 3, "latin1") - 1,
+      }),
+    ]);
+    const text = metrics.render(await engine.metricsSnapshot());
+    expect(text).toContain('pathways_messages_refused_total{channel="adt",outcome="rejected"} 1\n');
+    expect(text).toContain('pathways_messages_received_total{channel="adt",outcome="stored"} 1\n');
+    for (const leak of ["TESTPATIENT", "MSG0000", "MSH"]) {
+      expect(lines.join("")).not.toContain(leak);
+      expect(text).not.toContain(leak);
+    }
   });
 
   it("answers as the channel's onStoreFailure says when storing fails", async () => {
