@@ -1,7 +1,7 @@
 // The pathways command when a layer below it fails in a way that layer does not promise: the project
 // loader, the store opener and the engine are wrapped here so a test can make one of them fail. The
 // command never reports such a failure by its text, and never swallows one it cannot name.
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,7 +14,7 @@ import type * as EngineModule from "../src/engine/engine.js";
 import { Engine } from "../src/engine/engine.js";
 import type * as StorageOpen from "../src/storage/open.js";
 import { openRawStore, openStore } from "../src/storage/open.js";
-import { Store } from "../src/storage/store.js";
+import { StorageError, Store } from "../src/storage/store.js";
 import { captureLogger, cleanUp, makeProject } from "./_helpers/helpers.js";
 
 vi.mock("../src/config/load.js", async (original) => {
@@ -92,6 +92,73 @@ describe("the pathways command, when a layer below fails unexpectedly", () => {
     expect(await runCli(["start", "--once", "-C", root])).toEqual({
       code: EXIT.failed,
       err: "pathways: the database could not be opened.\n",
+    });
+  });
+
+  // mysql2's refusal, from 3.26, of a login that needs the server's public key without TLS. Its
+  // code, on an error whose text names a login and a server, which must never be shown.
+  const refusal = () =>
+    Object.assign(new Error("synthetic-user at db.example.test"), {
+      code: "PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED",
+      fatal: true,
+    });
+  const NEEDS_TLS =
+    " (PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED). This MySQL login needs TLS: without it, anyone on the network path could take the password, so the driver stopped. " +
+    "Connect with TLS: in pathways.yaml, set tls under storage.mysql in place of plaintext: true.\n";
+
+  it.each([
+    [["start", "--once"], openStore],
+    [["status"], openStore],
+    [["verify"], openStore],
+    [["migrate"], openRawStore],
+    [["rekey"], openRawStore],
+  ] as const)(
+    "says a MySQL login needs TLS when %j cannot open the store for want of it",
+    async (argv, opener) => {
+      const root = await project();
+      // verify opens nothing where SQLite has no file.
+      await mkdir(join(root, ".pathways"), { recursive: true });
+      await writeFile(join(root, ".pathways", "pathways.db"), "");
+      vi.mocked<(...args: never[]) => Promise<unknown>>(opener).mockRejectedValueOnce(
+        new StorageError("open", refusal()),
+      );
+      expect(await runCli([...argv, "-C", root])).toEqual({
+        code: EXIT.failed,
+        err: `pathways: the database could not be opened${NEEDS_TLS}`,
+      });
+    },
+  );
+
+  it.each([
+    ["joinNode", ["start", "--once"], "the node row could not be written"],
+    ["acquireLease", ["start", "--once"], "the engine lease could not be taken"],
+    ["listMessages", ["messages"], "the command could not finish"],
+  ] as const)(
+    "says the same when a connection opened later is refused: %s",
+    async (method, argv, said) => {
+      const root = await project();
+      const refused = vi.spyOn(Store.prototype, method).mockRejectedValueOnce(refusal());
+      try {
+        expect(await runCli([...argv, "-C", root])).toEqual({
+          code: EXIT.failed,
+          err: `pathways: ${said}${NEEDS_TLS}`,
+        });
+      } finally {
+        refused.mockRestore();
+      }
+    },
+  );
+
+  it("says the same when a running engine's new connection is refused", async () => {
+    const root = await project();
+    vi.mocked(Engine).mockImplementationOnce(function (this: Engine, options) {
+      const engine = new (vi.mocked(Engine).getMockImplementation() as typeof Engine)(options);
+      vi.spyOn(engine, "tick").mockRejectedValueOnce(refusal());
+      return engine;
+    });
+    expect(await runCli(["start", "--once", "-C", root])).toEqual({
+      code: EXIT.failed,
+      err: `pathways: the engine stopped on an error${NEEDS_TLS}`,
     });
   });
 

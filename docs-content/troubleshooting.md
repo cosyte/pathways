@@ -55,6 +55,12 @@ Install it in the project, or use the Docker image, which carries every driver. 
 TLS options, or with options after `?` on MySQL or SQL Server, is refused too: set TLS, the pool and
 timeouts in `pathways.yaml`. See [Store messages in a database server](./store-messages-in-a-database.md).
 
+## A MySQL login fails with PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED
+
+The connection has no TLS, and the MySQL account's login needs it. It can start after the database
+restarts, on a setup that worked before. Set `tls` under `storage.mysql` in place of `plaintext: true`.
+See [MySQL logins that need TLS](./store-messages-in-a-database.md#mysql-logins-that-need-tls).
+
 ## npm install fails building better-sqlite3
 
 better-sqlite3 carries prebuilt binaries for Linux, macOS and Windows on x64 and arm64. Its install
