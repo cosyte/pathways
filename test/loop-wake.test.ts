@@ -591,24 +591,34 @@ describe("a channel that is held", () => {
 
 describe("a store that is slow to take one channel's message", () => {
   /**
-   * `adt` and `lab`, where storing the body `SYN-SLOW` settles only once the test commits it: until
-   * then no read finds it, as with a transaction under way.
+   * `adt` and `lab`, where storing a body that starts with `SYN-SLOW` settles only once the test
+   * commits it, or refuses it: until then no read finds it, as with a transaction under way.
    */
   async function slowStore() {
-    let commit!: () => void;
-    const committed = new Promise<void>((resolve) => (commit = resolve));
+    const commits: Record<string, () => void> = {};
+    const refusals: Record<string, (error: Error) => void> = {};
     const h = await harness(
       { adt: CHANNEL, lab: CHANNEL },
       {
         instead: (store) => ({
           receive: async (channel, body, options) => {
-            if (new TextDecoder().decode(body) === "SYN-SLOW") await committed;
+            const text = new TextDecoder().decode(body);
+            if (text.startsWith("SYN-SLOW")) {
+              await new Promise<void>((resolve, reject) => {
+                commits[text] = resolve;
+                refusals[text] = reject;
+              });
+            }
             return store.receive(channel, body, options);
           },
         }),
       },
     );
-    return { ...h, commit };
+    return {
+      ...h,
+      commit: (text: string) => commits[text]?.(),
+      refuse: (text: string) => refusals[text]?.(new Error("synthetic")),
+    };
   }
 
   it("holds up no other channel, and its own only until the next poll", async () => {
@@ -634,11 +644,52 @@ describe("a store that is slow to take one channel's message", () => {
     await h.from["adt"]?.send("SYN-2");
     await sleep(20);
     expect(h.to["adt"]?.sent).toEqual(["SYN-1"]);
-    h.commit();
+    h.commit("SYN-SLOW");
     await slow;
     await eventually(() => h.to["adt"]?.sent.length === 3);
     expect(h.to["adt"]?.sent).toEqual(["SYN-1", "SYN-2", "SYN-SLOW"]);
     expect(h.clock.now).toBe(AT + HOUR);
+  });
+
+  it("does not hold its own channel up for messages that start being stored later", async () => {
+    const h = await slowStore();
+    await asleep(h);
+    const first = h.from["adt"]?.send("SYN-SLOW-1");
+    await h.from["adt"]?.send("SYN-1");
+    // The loop waits for the first by now, and not for this one.
+    await sleep(20);
+    const second = h.from["adt"]?.send("SYN-SLOW-2");
+    h.commit("SYN-SLOW-1");
+    await first;
+    await eventually(() => h.to["adt"]?.sent.length === 2 && h.clock.parkedUntil(AT + HOUR));
+    expect(h.to["adt"]?.sent).toEqual(["SYN-1", "SYN-SLOW-1"]);
+    // One stored after that does wait for the second.
+    await h.from["adt"]?.send("SYN-2");
+    await sleep(20);
+    expect(h.to["adt"]?.sent).toHaveLength(2);
+    h.commit("SYN-SLOW-2");
+    await second;
+    await eventually(() => h.to["adt"]?.sent.length === 4);
+    expect(h.to["adt"]?.sent.slice(2)).toEqual(["SYN-2", "SYN-SLOW-2"]);
+    expect(h.clock.now).toBe(AT);
+  });
+
+  it("holds a message with no facts only for those being stored when it was read", async () => {
+    const h = await slowStore();
+    await h.store.receive("adt", bytes("SYN-EARLIER"), {});
+    const first = h.from["adt"]?.send("SYN-SLOW-1");
+    await asleep(h);
+    const second = h.from["adt"]?.send("SYN-SLOW-2");
+    await sleep(20);
+    expect(h.to["adt"]?.sent).toEqual([]);
+    // Refused, so it wakes nothing by itself.
+    h.refuse("SYN-SLOW-1");
+    await expect(first).rejects.toThrow("synthetic");
+    await eventually(() => h.to["adt"]?.sent.length === 1);
+    expect(h.to["adt"]?.sent).toEqual(["SYN-EARLIER"]);
+    expect(h.clock.now).toBe(AT);
+    h.commit("SYN-SLOW-2");
+    await second;
   });
 
   it("holds up no other channel when a full pass finds a message with no facts", async () => {
@@ -652,7 +703,7 @@ describe("a store that is slow to take one channel's message", () => {
     await h.from["lab"]?.send("LAB-2");
     await eventually(() => h.to["lab"]?.sent.length === 2);
     expect(h.to["adt"]?.sent).toEqual([]);
-    h.commit();
+    h.commit("SYN-SLOW");
     await slow;
     await eventually(() => h.to["adt"]?.sent.length === 2);
     expect(h.to["adt"]?.sent).toEqual(["SYN-EARLIER", "SYN-SLOW"]);

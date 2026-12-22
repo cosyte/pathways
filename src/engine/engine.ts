@@ -1025,6 +1025,14 @@ interface RunningChannel {
    */
   readonly receiving: Set<Promise<void>>;
   /**
+   * The wait of {@link Engine.run}'s loop for the {@link receiving} of one moment, `over` once they
+   * have settled. It runs beside the loop, so a store that is slow to take this channel's messages
+   * holds up no other channel. The channel's next pass drops it.
+   */
+  settling: { over: boolean } | undefined;
+  /** The message with no facts that such a wait was for: once it is over, it runs without them. */
+  factless: number | undefined;
+  /**
    * With `storage.content: none`: the passes of this run, one after another, so messages reach each
    * destination in the order they came in.
    */
@@ -1339,6 +1347,8 @@ export class Engine {
           loadFailed: undefined,
           facts: new Map(),
           receiving: new Set(),
+          settling: undefined,
+          factless: undefined,
           keys: destinationKeys(project.root, config.destinations),
           held: false,
           passing: Promise.resolve(),
@@ -1735,14 +1745,35 @@ export class Engine {
   /**
    * Whether a pass for messages just stored takes `channel`: one was stored for it, and nothing
    * holds it. A channel that is held is left to the next full pass, so the loop never spins on it.
+   *
+   * Messages stored side by side can commit in another order than their ids, and the transform takes
+   * the lowest id it finds. So the channel's messages being stored now are waited for first, beside
+   * the loop: a pass woken by the first to commit would otherwise often go ahead of one stored a
+   * moment later.
    */
   private takesStored(channel: RunningChannel): boolean {
-    return (
-      this.waiting.has(channel) &&
-      !this.targetFull.has(channel) &&
-      channel.state !== "stopped" &&
-      channel.loadFailed === undefined
-    );
+    const held =
+      !this.waiting.has(channel) ||
+      this.targetFull.has(channel) ||
+      channel.state === "stopped" ||
+      channel.loadFailed !== undefined;
+    if (held) return false;
+    if (channel.settling === undefined && channel.receiving.size > 0) this.settleBeside(channel);
+    return channel.settling?.over ?? true;
+  }
+
+  /**
+   * Waits, beside {@link run}'s loop, until the channel's messages being stored now are stored or
+   * refused, then wakes the loop. `factless` is the message waiting for its facts, if one is.
+   */
+  private settleBeside(channel: RunningChannel, factless?: number): void {
+    const settling = { over: false };
+    channel.settling = settling;
+    void Promise.all(channel.receiving).then(() => {
+      settling.over = true;
+      channel.factless = factless;
+      this.wakeLoop();
+    });
   }
 
   /**
@@ -1751,6 +1782,11 @@ export class Engine {
    */
   private messageStored(channel: RunningChannel): void {
     this.waiting.add(channel);
+    this.wakeLoop();
+  }
+
+  /** Wakes {@link run}'s loop once the work under way here has run. */
+  private wakeLoop(): void {
     setImmediate(() => {
       this.schedule?.wake.abort();
     });
@@ -2212,12 +2248,9 @@ export class Engine {
     channel: RunningChannel,
     polls: "all" | "due" | "none" | "stored",
   ): Promise<void> {
+    channel.settling = undefined;
     if (polls === "stored") {
-      // Messages stored side by side can commit in another order than their ids, and the transform
-      // takes the lowest id it finds. So those under way are waited for first: a pass woken by the
-      // first to commit would otherwise often go ahead of one stored a moment later.
-      await Promise.all(channel.receiving);
-      await this.transformAll(channel);
+      await this.transformAll(channel, true);
       await this.deliverAll(channel, false);
       return;
     }
@@ -2231,7 +2264,7 @@ export class Engine {
         else if (channel.nextPollAt <= this.now()) this.pollBeside(channel);
       }
     }
-    await this.transformAll(channel);
+    await this.transformAll(channel, polls === "due");
     await this.deliverAll(channel, true);
     await this.settleRequeued(channel);
   }
@@ -3100,7 +3133,12 @@ export class Engine {
     this.emit(channel, () => ({ type: "source-up", at: this.at(), channel: name }));
   }
 
-  private async transformAll(channel: RunningChannel): Promise<void> {
+  /**
+   * Transforms what the channel has waiting, lowest id first. With `inLoop`, a pass of {@link run}'s
+   * loop, it ends rather than wait for the channel's messages being stored, and the loop comes back
+   * once they are.
+   */
+  private async transformAll(channel: RunningChannel, inLoop: boolean): Promise<void> {
     const { store, logger } = this.options;
     // A store that copies bodies hands each one over to whoever reads it, and keeps none it stores:
     // the body moves to the worker rather than being copied, and the outputs are freed once stored.
@@ -3118,7 +3156,12 @@ export class Engine {
       if (next === undefined) return;
       if (!channel.facts.has(next.id) && channel.receiving.size > 0) {
         // The receive that stored this message may not have set its facts yet.
-        await Promise.all(channel.receiving);
+        if (!inLoop) await Promise.all(channel.receiving);
+        else if (channel.factless !== next.id) {
+          this.waiting.add(channel);
+          this.settleBeside(channel, next.id);
+          return;
+        }
       }
       const source = channel.facts.get(next.id);
       let outcome: TransformOutcome;
