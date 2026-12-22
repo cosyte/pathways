@@ -33,10 +33,18 @@ What dominates is durable commits. With the default settings and one destination
 four, each a transaction that reaches the disk: the message is stored, its outputs are recorded, its
 delivery is marked as sending before the send (the marker that flags a resend after a crash), and
 then marked delivered. Each further destination adds two more, and `resendFlag: false` saves the
-marker, one for each destination. So the disk under the database matters more than
-the CPU, and a figure from one machine is context for that machine, not a promise for another. The
-benchmark puts SQLite's file in the system temporary folder, often a memory-backed file system; compare
-a database server with its data on the same kind of disk, or say which disk each was on.
+marker, one for each destination. On SQLite each commit waits for the disk to flush it, in the
+engine's own thread, one after another ([what that keeps safe](./delivery-and-errors.md#what-survives-a-crash)),
+so the time one flush takes bounds how many messages a second an engine moves, and a slow disk (a
+spinning disk, some network volumes) lowers that bound a great deal. A checkpoint, which copies the
+write-ahead log into the database file, adds flushes of its own now and then. Releases that flushed
+SQLite only at a checkpoint have higher figures on a real disk, which do not compare.
+
+So the disk under the database matters more than the CPU, and a figure from one machine is context
+for that machine, not a promise for another. The benchmark puts SQLite's file in the system
+temporary folder, often a memory-backed file system, where a flush costs nothing: set `TMPDIR` to a
+folder on the disk you mean to measure. Compare a database server with its data on the same kind of
+disk, or say which disk each was on.
 
 ## The bench suite
 
@@ -117,9 +125,10 @@ advisory.
 The figure on the Pathways page of cosyte.com, about 1,100 messages a second, is a closed-loop
 drain: `pnpm bench` with 2,000 messages already waiting in a folder, one channel, file to file
 through SQLite, on Node 26 and a developer machine's local disk, taken once by hand. It is how fast
-that machine drained a backlog, not a rate the engine holds under traffic. The Bench reading
-workflow's `closed loop` job runs the same command on a GitHub-hosted runner, and names the disk it
-ran on, beside the open-loop readings.
+that machine drained a backlog, not a rate the engine holds under traffic. It was taken before
+Pathways flushed every SQLite commit to the disk, so a release that does is slower on the same disk.
+The Bench reading workflow's `closed loop` job runs the same command on a GitHub-hosted runner, and
+names the disk it ran on, beside the open-loop readings.
 
 ## How the engine keeps a message's cost down
 

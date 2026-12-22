@@ -26,6 +26,12 @@ A relative path is resolved against the project root. The file and its folder ar
 needed. Pathways opens it in WAL mode with `secure_delete` on, so space freed by a deleted or
 rewritten value is overwritten with zeros.
 
+Each commit is flushed to the disk before Pathways goes on (`synchronous = FULL`, with `fullfsync` on
+macOS), so an acknowledged message survives a crash of the host as well as of the process, where the
+disk honors a flush: see [what survives a crash](./delivery-and-errors.md#what-survives-a-crash). A
+message takes several commits, so put the file on a disk that flushes quickly, and on a local file
+system.
+
 ## A database server
 
 1. Install the driver in the project: `pg` for PostgreSQL, `mysql2` for MySQL or MariaDB, or

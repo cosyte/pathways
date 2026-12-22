@@ -209,6 +209,12 @@ These are on `main` and land in the next release:
   frame with a stray start or end byte inside it is now refused whole in the Docker image too, where
   the part before the byte could be delivered, and is logged as `mllp-frame-refused`.
   <!-- changesets: mllp-refused-frames -->
+- **On SQLite, an acknowledged message survives a power cut.** Each commit is flushed to the disk
+  before the source is answered. Before, SQLite flushed at its next checkpoint, so a power cut or a
+  host crash (not a crash of Pathways alone) could lose messages already acknowledged. SQLite may be
+  slower, much slower on a slow disk, and a disk that reports a flush it has not made can still lose
+  the last commits.
+  <!-- changesets: sqlite-flush-each-commit -->
 
 ---
 
