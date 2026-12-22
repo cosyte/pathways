@@ -6,6 +6,7 @@
   "test/batch.test.ts",
   "test/bench-open-loop.test.ts",
   "test/bench-shapes.test.ts",
+  "test/certificates.test.ts",
   "test/channel-scripts.test.ts",
   "test/channel-worker.test.ts",
   "test/cli-edges.test.ts",

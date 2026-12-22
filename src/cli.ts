@@ -19,6 +19,11 @@ import { configuredName, configuredVariable, engineVariable, processEnv } from "
 import { checkIndexKeys, projectIndexes } from "./encryption/blind-index.js";
 import { ENCRYPTION_REQUIRED, type KeyProvider } from "./encryption/keys.js";
 import { rekey, rekeyComplete, type RekeyCounts } from "./encryption/rekey.js";
+import {
+  CertificateWatch,
+  channelCertificates,
+  engineCertificates,
+} from "./engine/certificates.js";
 import { TransformLoadError } from "./engine/channel-worker.js";
 import {
   controlAddress,
@@ -719,6 +724,9 @@ async function start(projectDir: string, mode: StartMode, io: CliIo): Promise<nu
   const context: OpenStoreContext & { readonly secrets: Secrets } = mode.noMigrate
     ? { env, logger, secrets, migrate: "none" }
     : { env, logger, secrets };
+  // Read just before the engine reads the same files, so the watch never holds a newer certificate
+  // than the one in use.
+  const ownCertificates = engineCertificates(project, secrets, once);
   const opened = await openWrapped(project, context, io);
   if (typeof opened === "number") return opened;
   const { store } = opened;
@@ -878,7 +886,9 @@ async function start(projectDir: string, mode: StartMode, io: CliIo): Promise<nu
     }
   }
 
+  const certificates = new CertificateWatch({ logger });
   try {
+    certificates.add(ownCertificates);
     // The probes answer from the first moment: starting, or standby, before the lease is taken.
     if (!(await listen(probeListener, "the probe listener", io))) return EXIT.failed;
     if (heartbeat !== undefined) {
@@ -899,6 +909,11 @@ async function start(projectDir: string, mode: StartMode, io: CliIo): Promise<nu
       // A standby's endpoint is listening already.
       health: standby ? undefined : health,
       logger,
+      startEngine: async () => {
+        const inChannels = channelCertificates(project, secrets, mode.dryRun);
+        await engine.start();
+        certificates.add(inChannels);
+      },
       onActive: () => {
         active = true;
       },
@@ -913,6 +928,7 @@ async function start(projectDir: string, mode: StartMode, io: CliIo): Promise<nu
       },
     });
   } finally {
+    certificates.stop();
     clearTimeout(notReady);
     io.signal?.removeEventListener("abort", told);
     // The engine has stopped, its sources closed, before the probes stop answering.
@@ -1052,6 +1068,8 @@ async function runEngine(
     readonly node: string;
     readonly health: HealthEndpoint | undefined;
     readonly logger: Logger;
+    /** Starts the engine, and the daily check of its channels' certificates. */
+    readonly startEngine: () => Promise<void>;
     readonly onActive: () => void;
     /** The engine loop is about to start: ready for traffic. */
     readonly onRunning: () => void;
@@ -1062,7 +1080,7 @@ async function runEngine(
   },
 ): Promise<number> {
   try {
-    await engine.start();
+    await run.startEngine();
   } catch (error) {
     if (error instanceof ConfigError) {
       reportConfigError(error, io);

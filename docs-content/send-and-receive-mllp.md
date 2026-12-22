@@ -35,7 +35,9 @@ destinations:
   channel at every start.
 
 The TLS files are read when the engine starts. A file that cannot be read, or a certificate, key and
-CA that do not load together, stops the start with the file and key at fault.
+CA that do not load together, stops the start with the file and key at fault. The log warns from 30
+days before a certificate ends: see
+[Replace a certificate](./secure-endpoints.md#replace-a-certificate).
 
 ## Bound connections and messages
 

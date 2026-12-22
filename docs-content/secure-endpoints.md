@@ -85,6 +85,38 @@ A destination, a webhook or a database server that requires mutual TLS gets a cl
 `tls.cert` and `tls.key`, set together. `tls.ca` trusts your own CA in place of Node.js's built-in
 roots. There is no setting that turns verification of the server's certificate off.
 
+## Replace a certificate
+
+From 30 days before a certificate ends, Pathways logs `certificate-expiring` at start and then once a
+day, and `certificate-expired`, at error level, once it has ended. Each line names the channel or
+endpoint and the configuration key; see [Certificates](./logs-and-codes.md#certificates). Send both
+events to whoever renews your certificates.
+
+A new certificate needs a restart. The engine reads its TLS files when it starts and uses what it read
+until it stops, so replacing a file changes nothing on its own, `pathways channel reload` does not read
+it, and the daily line goes on until the restart. To replace one:
+
+1. Write the new certificate and key over the old files. The running engine does not notice. Replace
+   both before anything can restart the engine: a certificate and key that do not belong together stop
+   the start.
+2. Stop the engine with SIGTERM and wait for it to exit. It answers what it is storing, finishes the
+   sends under way within `drain.timeout`, and keeps the rest in its store: see
+   [Stop and upgrade a node](./stop-and-upgrade-a-node.md#what-a-stop-does).
+3. Start it again, and check that the line for that `setting` is gone from the log.
+
+No stored message is lost, and what was waiting to be sent goes out after the start. While the engine
+is down its listeners refuse connections, so a sender must keep a message it got no answer for and send
+it again. Check that each of yours does before you rely on it. On a channel that stores nothing, the
+sender's copy is the only one.
+
+To keep that gap short on a database server, use [a standby](./running-more-than-one-engine.md#a-standby).
+Put the new files on both nodes, restart the standby first, then stop the active engine: the standby
+takes over with the new certificate. Start the stopped node again as the standby.
+
+To change a CA, put the old and the new CA certificate in the one `ca` file, restart, and move each
+partner to a certificate from the new CA. Then take the old one out and restart again. While both are
+in the file, the lines report the one that ends first.
+
 ## Run without TLS or authentication
 
 `plaintext: true` in place of `tls` runs an endpoint without TLS, and `auth: none` lets anyone who can

@@ -159,6 +159,32 @@ See [Route messages between channels](./route-between-channels.md).
 | `channel-state-unstored` | a pause, resume, stop or halt could not be stored, by `code`; the channel was put back as it was                                                                                        |
 | `channel-reloaded`       | `pathways channel reload` swapped in the channel's new transform and settings                                                                                                           |
 
+### Certificates
+
+Each certificate the configuration names is checked at start, then once a day. The daily check goes by
+the certificate read at start, the one in use.
+
+| Event                       | Level | Fields                                           | Meaning                                                                                                               |
+| --------------------------- | ----- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `certificate-expiring`      | warn  | the place, `certificates`, `validTo`, `daysLeft` | a certificate ends within 30 days; `daysLeft` counts whole days, so 0 is the last one                                 |
+| `certificate-expired`       | error | the place, `certificates`, `validTo`, `daysLeft` | it has ended, and a peer that checks it refuses the connection; `daysLeft` is negative from the moment after it ended |
+| `certificate-not-yet-valid` | error | the place, `certificates`, `validFrom`           | it does not begin until `validFrom`, and until then a peer that checks it refuses the connection                      |
+| `certificate-unreadable`    | warn  | the place, `code`                                | the file could not be read for this check, which leaves it out until the next start; the engine runs on               |
+
+The place is these fields, never a path or a certificate's subject:
+
+- `channel`, absent for one that `pathways.yaml` names;
+- `endpoint`: `source`, `destination`, `hook`, `health` or `storage`, with `destination` the
+  destination's index;
+- `role`: `server` for a certificate Pathways presents to callers, `client` for one it presents to a
+  server, `ca` for one it checks the other side against;
+- `setting`: the configuration key that names the file, such as `source.mllp.tls.cert`.
+
+`certificates` is how many the file holds. Of several, `validTo` is the first to end and `validFrom`
+the last to begin. Of a `pfx` file only the endpoint's own certificate is checked, not a CA
+certificate packed with it. A destination that runs dry is not checked, and neither is a certificate a
+custom module reads. See [Replace a certificate](./secure-endpoints.md#replace-a-certificate).
+
 ### Hooks and the audit log
 
 | Event                   | Meaning                                                                   |
