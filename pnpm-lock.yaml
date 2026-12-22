@@ -18,7 +18,7 @@ importers:
         version: 0.1.12(fast-check@4.11.1)
       '@cosyte/fhir':
         specifier: ^0.2.0
-        version: 0.2.0(fast-check@4.11.1)
+        version: 0.2.1(fast-check@4.11.1)
       '@cosyte/hl7':
         specifier: ^0.2.0
         version: 0.2.0(fast-check@4.11.1)
@@ -82,13 +82,13 @@ importers:
         version: 0.1.21
       '@cosyte/synth':
         specifier: ^0.1.10
-        version: 0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.0(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))(@cosyte/x12@0.2.0(fast-check@4.11.1))
+        version: 0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))(@cosyte/x12@0.2.0(fast-check@4.11.1))
       '@cosyte/test-utils':
         specifier: ^0.1.4
         version: 0.1.8(fast-check@4.11.1)
       '@cosyte/transform':
         specifier: ^0.2.4
-        version: 0.2.6(@cosyte/fhir@0.2.0(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))
+        version: 0.2.6(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))
       '@cosyte/tsconfig':
         specifier: ^0.1.2
         version: 0.1.4
@@ -648,8 +648,8 @@ packages:
       eslint: ^9.0.0 || ^10.0.0
       typescript: '>=5.0.0'
 
-  '@cosyte/fhir@0.2.0':
-    resolution: {integrity: sha512-OuVgo307h2zg+xY3hqU87PMTattsE2AEfY/MG5op0Co/5Q5RdxM7Opr3I++WJsP90piGNGAY3LcOXspZVXppQg==}
+  '@cosyte/fhir@0.2.1':
+    resolution: {integrity: sha512-YqfTBMqefRhI4XBtYl1Lu+ljdxvEgfY7IXdZcTJhiT8cu8HbsvTRjvSlsMp3Z0Bj52I6YBxSOXtUwP7KaB/bXA==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       fast-check: ^4.0.0
@@ -4380,7 +4380,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@cosyte/fhir@0.2.0(fast-check@4.11.1)':
+  '@cosyte/fhir@0.2.1(fast-check@4.11.1)':
     optionalDependencies:
       fast-check: 4.11.1
 
@@ -4429,10 +4429,10 @@ snapshots:
 
   '@cosyte/script-utils@0.1.21': {}
 
-  '@cosyte/synth@0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.0(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))(@cosyte/x12@0.2.0(fast-check@4.11.1))':
+  '@cosyte/synth@0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))(@cosyte/x12@0.2.0(fast-check@4.11.1))':
     optionalDependencies:
       '@cosyte/ccda': 0.1.12(fast-check@4.11.1)
-      '@cosyte/fhir': 0.2.0(fast-check@4.11.1)
+      '@cosyte/fhir': 0.2.1(fast-check@4.11.1)
       '@cosyte/hl7': 0.2.0(fast-check@4.11.1)
       '@cosyte/x12': 0.2.0(fast-check@4.11.1)
 
@@ -4440,9 +4440,9 @@ snapshots:
     dependencies:
       fast-check: 4.11.1
 
-  '@cosyte/transform@0.2.6(@cosyte/fhir@0.2.0(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))':
+  '@cosyte/transform@0.2.6(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.0(fast-check@4.11.1))':
     dependencies:
-      '@cosyte/fhir': 0.2.0(fast-check@4.11.1)
+      '@cosyte/fhir': 0.2.1(fast-check@4.11.1)
       '@cosyte/hl7': 0.2.0(fast-check@4.11.1)
 
   '@cosyte/tsconfig@0.1.4': {}
