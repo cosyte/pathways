@@ -14,8 +14,8 @@ importers:
   .:
     dependencies:
       '@cosyte/ccda':
-        specifier: ^0.1.6
-        version: 0.1.12(fast-check@4.11.1)
+        specifier: ^0.2.0
+        version: 0.2.0(fast-check@4.11.1)
       '@cosyte/fhir':
         specifier: ^0.2.0
         version: 0.2.1(fast-check@4.11.1)
@@ -82,7 +82,7 @@ importers:
         version: 0.1.21
       '@cosyte/synth':
         specifier: ^0.1.10
-        version: 0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.1(fast-check@4.11.1))(@cosyte/x12@0.2.1(fast-check@4.11.1))
+        version: 0.1.17(@cosyte/ccda@0.2.0(fast-check@4.11.1))(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.1(fast-check@4.11.1))(@cosyte/x12@0.2.1(fast-check@4.11.1))
       '@cosyte/test-utils':
         specifier: ^0.1.4
         version: 0.1.8(fast-check@4.11.1)
@@ -632,8 +632,8 @@ packages:
     engines: {node: '>=22.15.0'}
     hasBin: true
 
-  '@cosyte/ccda@0.1.12':
-    resolution: {integrity: sha512-n9Hn0R9ocyMPXEnRnte/n9s8e8ILNibUNND+Hv0gJuM6SoLG0S8xrTe7eBQPW4tvouVDmAMImw+uGgLmf1GlwQ==}
+  '@cosyte/ccda@0.2.0':
+    resolution: {integrity: sha512-a/UUCrY6feVhszxgoIO0LoaPeZG1tvWSNyfom9drOPDiBCW6kxqd3TgBlyHben0HqrQGIBEVrlKd265tHBMbRw==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       fast-check: ^4.0.0
@@ -4363,7 +4363,7 @@ snapshots:
 
   '@cosyte/bench@0.1.7': {}
 
-  '@cosyte/ccda@0.1.12(fast-check@4.11.1)':
+  '@cosyte/ccda@0.2.0(fast-check@4.11.1)':
     dependencies:
       '@xmldom/xmldom': 0.9.12
     optionalDependencies:
@@ -4429,9 +4429,9 @@ snapshots:
 
   '@cosyte/script-utils@0.1.21': {}
 
-  '@cosyte/synth@0.1.17(@cosyte/ccda@0.1.12(fast-check@4.11.1))(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.1(fast-check@4.11.1))(@cosyte/x12@0.2.1(fast-check@4.11.1))':
+  '@cosyte/synth@0.1.17(@cosyte/ccda@0.2.0(fast-check@4.11.1))(@cosyte/fhir@0.2.1(fast-check@4.11.1))(@cosyte/hl7@0.2.1(fast-check@4.11.1))(@cosyte/x12@0.2.1(fast-check@4.11.1))':
     optionalDependencies:
-      '@cosyte/ccda': 0.1.12(fast-check@4.11.1)
+      '@cosyte/ccda': 0.2.0(fast-check@4.11.1)
       '@cosyte/fhir': 0.2.1(fast-check@4.11.1)
       '@cosyte/hl7': 0.2.1(fast-check@4.11.1)
       '@cosyte/x12': 0.2.1(fast-check@4.11.1)
