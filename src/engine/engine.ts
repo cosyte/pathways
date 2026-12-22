@@ -1758,15 +1758,14 @@ export class Engine {
       channel.state === "stopped" ||
       channel.loadFailed !== undefined;
     if (held) return false;
-    if (channel.settling === undefined && channel.receiving.size > 0) this.settleBeside(channel);
-    return channel.settling?.over ?? true;
+    return (channel.settling ?? this.settleBeside(channel)).over;
   }
 
   /**
    * Waits, beside {@link run}'s loop, until the channel's messages being stored now are stored or
    * refused, then wakes the loop. `factless` is the message waiting for its facts, if one is.
    */
-  private settleBeside(channel: RunningChannel, factless?: number): void {
+  private settleBeside(channel: RunningChannel, factless?: number): { readonly over: boolean } {
     const settling = { over: false };
     channel.settling = settling;
     void Promise.all(channel.receiving).then(() => {
@@ -1774,6 +1773,7 @@ export class Engine {
       channel.factless = factless;
       this.wakeLoop();
     });
+    return settling;
   }
 
   /**
