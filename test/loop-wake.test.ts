@@ -819,32 +819,56 @@ describe("a store that is slow to take one channel's message", () => {
     await second;
   });
 
-  it("is logged once a stall, by its channel and the limit alone", async () => {
+  it("is logged once for each stall, and when the last has ended, with no content", async () => {
     const h = await slowStore();
-    const stall = { event: "receive-stalled", channel: "adt", limitMs: 30_000 };
+    const stall = { event: "receive-stalled", channel: "adt", limitMs: 30_000, waiting: 1 };
+    /** Every line about a stall, as logged but for the logger's own fields. */
     const stalls = () =>
-      named(h.events, "receive-stalled").map(({ event, channel, limitMs }) => ({
-        event,
-        channel,
-        limitMs,
-      }));
+      h.events
+        .filter(({ event }) => event === "receive-stalled" || event === "receive-resumed")
+        .map((line) =>
+          Object.fromEntries(
+            Object.entries(line).filter(
+              ([key]) => !["level", "time", "pid", "hostname"].includes(key),
+            ),
+          ),
+        );
     const first = h.from["adt"]?.send("SYN-SLOW-1");
     h.clock.now += 30_000;
     await h.engine.tick();
     await h.engine.tick();
     expect(stalls()).toEqual([stall]);
-    h.commit("SYN-SLOW-1");
-    await first;
-    // Another, later: not logged while it is young, and then once more.
+    // Two more, later: not logged while they are young, and then in one line, with the first.
     const second = h.from["adt"]?.send("SYN-SLOW-2");
+    const third = h.from["adt"]?.send("SYN-SLOW-3");
     h.clock.now += 29_999;
     await h.engine.tick();
     expect(stalls()).toEqual([stall]);
     h.clock.now += 1;
     await h.engine.tick();
-    expect(stalls()).toEqual([stall, stall]);
-    h.commit("SYN-SLOW-2");
-    await second;
+    await h.engine.tick();
+    expect(stalls()).toEqual([stall, { ...stall, waiting: 3 }]);
+    // It ends when the store has answered for the last, a refusal among them.
+    h.commit("SYN-SLOW-1");
+    await first;
+    h.refuse("SYN-SLOW-2");
+    await expect(second).rejects.toThrow("synthetic");
+    expect(stalls()).toHaveLength(2);
+    h.clock.now += 5_000.4;
+    h.commit("SYN-SLOW-3");
+    await third;
+    expect(stalls().slice(2)).toEqual([
+      { event: "receive-resumed", channel: "adt", waitedMs: 35_000 },
+    ]);
+    // A message stored in time ends nothing, and the next stall is logged as the first was.
+    await h.from["adt"]?.send("SYN-1");
+    const last = h.from["adt"]?.send("SYN-SLOW-4");
+    h.clock.now += 30_000;
+    await h.engine.tick();
+    expect(stalls().slice(3)).toEqual([stall]);
+    h.commit("SYN-SLOW-4");
+    await last;
+    expect(stalls()).toHaveLength(5);
   });
 
   it("is waited for when the run stops, and its message is delivered", async () => {
