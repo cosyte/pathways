@@ -569,10 +569,11 @@ export class MllpSource implements SourceConnector {
    * connection's bytes the stray one stood; says whether it was.
    */
   private refusedFrame(value: unknown): boolean {
-    const cause = (value as { error?: { cause?: unknown } } | undefined)?.error?.cause;
+    // A connection's error comes wrapped with the connection's id; the listener's own does not.
+    const cause = (value as { error?: { cause?: unknown } }).error?.cause;
     if (!(cause instanceof MllpFramingError) || !REFUSED_FRAME_CODES.has(cause.code)) return false;
-    this.report("warn", "mllp-frame-refused", { code: cause.code, byteOffset: cause.byteOffset });
     this.options.onFrameRefused?.();
+    this.report("warn", "mllp-frame-refused", { code: cause.code, byteOffset: cause.byteOffset });
     return true;
   }
 

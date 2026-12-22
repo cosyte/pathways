@@ -291,6 +291,38 @@ describe("an MLLP source with replyTo", () => {
   });
 });
 
+describe("an MLLP source that dials out, as it stops", () => {
+  it("answers the message it is handling, and neither stores nor answers one that comes after", async () => {
+    const peer = await startPeer({
+      onConnection: ({ socket }) => {
+        socket.write(frame(MSG(1)));
+      },
+    });
+    const { sink, stored } = recorder();
+    let calls = 0;
+    const slow: MessageSink = {
+      ...sink,
+      receive: async (body, options) => {
+        calls += 1;
+        await sleep(200);
+        return sink.receive(body, options);
+      },
+    };
+    const { source } = await startSource(slow, {
+      connect: { host: "127.0.0.1", port: peer.port },
+    });
+    await until(() => calls === 1);
+    const stopping = source.stop();
+    peer.connections[0]?.socket.write(frame(MSG(2)));
+    await stopping;
+    await peer.connections[0]?.closed;
+
+    expect(calls).toBe(1);
+    expect(stored).toEqual([MSG(1)]);
+    expect(peer.connections[0]?.frames.map((ack) => msaOf(ack))).toEqual([["AA", "MSG00001"]]);
+  });
+});
+
 describe("an MLLP source that dials out, reading a frame it refuses", () => {
   it("answers the message before it, stores nothing of it, and says so in the log", async () => {
     const stray = frame(MSG(2));

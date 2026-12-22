@@ -416,6 +416,34 @@ describe("MllpSource", () => {
     });
   });
 
+  it("tells a custom ACK builder why a message it stored as failed is refused", async () => {
+    const { sink } = recordingSink();
+    const { port } = await startSource(sink, {
+      ackBuilder: ({ code, reason, problem, messageId }) =>
+        Buffer.from(
+          `MSH|^~\\&|CUSTOM\rMSA|${code}|${[reason, problem, String(messageId)].join(" ")}\r`,
+        ),
+    });
+    const { replies } = await exchange(port, ["not an HL7 message"], { replies: 1 });
+    expect(replies.map(msaOf)).toEqual([["AR", "unreadable HL7_NO_MSH_SEGMENT 1"]]);
+  });
+
+  it("reports a port it cannot listen on by code, and rejects the start", async () => {
+    const { sink } = recordingSink();
+    const { port } = await startSource(sink);
+    const events: MllpEvent[] = [];
+    const second = new MllpSource({
+      host: "127.0.0.1",
+      port,
+      tls: undefined,
+      onEvent: (event) => events.push(event),
+    });
+    await expect(second.start(sink)).rejects.toThrow();
+    expect(events).toEqual([
+      { level: "warn", event: "mllp-source-error", name: "Error", code: "EADDRINUSE" },
+    ]);
+  });
+
   it("closes the connection when the ACK cannot be framed", async () => {
     const { sink, received } = recordingSink();
     const { port, events } = await startSource(sink, {

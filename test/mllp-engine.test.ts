@@ -272,6 +272,18 @@ describe("an MLLP channel", () => {
     }
   });
 
+  it("logs a refused frame when no metrics are kept", async () => {
+    const receiver = await peer(answering);
+    const { port, events } = await startOnPort((port) => ({
+      "channels/adt/channel.yaml": plaintextChannel(port, receiver.port),
+    }));
+    const write = Buffer.from("\u000bnot\u000bHL7\u001c\r", "latin1");
+    expect(await exchange(port, [write], { replies: 1 })).toEqual({ replies: [], closed: true });
+    expect(events.filter((e) => e.event === "mllp-frame-refused")).toEqual([
+      expect.objectContaining({ code: "MLLP_PAYLOAD_CONTAINS_VT", byteOffset: 4 }),
+    ]);
+  });
+
   it("answers as the channel's onStoreFailure says when storing fails", async () => {
     const receiver = await peer(answering);
     const { port, events } = await startOnPort(
