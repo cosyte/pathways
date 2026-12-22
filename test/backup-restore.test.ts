@@ -36,7 +36,7 @@ import { titled } from "./_helpers/docs-helpers.js";
 import { cleanUp, dropFileWhileRunning, makeProject } from "./_helpers/helpers.js";
 
 const BIN = join(import.meta.dirname, "../src/bin/pathways.ts");
-const PAGE = "back-up-and-restore";
+const PAGE = "back-up-and-restore.md";
 
 const engines = new Set<ChildProcess>();
 const receivers = new Set<Server>();
