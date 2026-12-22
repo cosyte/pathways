@@ -942,6 +942,16 @@ type HealthCounts =
     }[]
   | undefined;
 
+/** What {@link Engine.run}'s loop waits on between passes. */
+interface LoopSchedule {
+  /** Aborted to end the loop's wait. A new one is made each time the loop looks at what is due. */
+  wake: AbortController;
+  /** Set when a full pass is wanted now, whatever the poll interval has left. */
+  passAsked?: boolean;
+  /** The first failure of a source's pass that ran beside the loop, which ends the run. */
+  failure: { readonly error: unknown } | undefined;
+}
+
 interface RunningChannel {
   /** Replaced by a reload, between messages. */
   config: ChannelConfig;
@@ -1197,11 +1207,18 @@ export class Engine {
   /** The environment the engine started with: a reload reads the transform's configuration from it. */
   private env: Env = processEnv();
   private readonly wait: EngineWait;
+  /** Set while {@link run} runs: what its loop waits on. */
+  private schedule: LoopSchedule | undefined;
   /**
-   * Set while {@link run} runs: aborted to wake its loop when a pass ends, and the first failure of
-   * a pass that ran beside it, which ends the run.
+   * The channels a message was stored for here since their next message was last read: each may have
+   * one waiting that no pass has seen.
    */
-  private schedule: { wake: AbortController; failure: { error: unknown } | undefined } | undefined;
+  private readonly waiting = new Set<RunningChannel>();
+  /**
+   * The channels whose next message is held by a hand-off's full target: it is tried again on the
+   * next full pass, so a message stored meanwhile runs no pass for them.
+   */
+  private readonly targetFull = new Set<RunningChannel>();
   /** Set once a run's signal aborts: no source opens again and no source's pass starts. */
   private drainingRun = false;
   /**
@@ -1448,11 +1465,14 @@ export class Engine {
    * One pass over every channel. With `all` (a {@link tick}), each polled source is polled and its
    * pass waited for, up to its deadline; with `due` (in {@link run}), a source is polled only when
    * its pass is due, and the pass runs beside the loop; with `none` (the end of a run), no source is
-   * polled, and what was taken in goes on through the transform and delivery.
+   * polled, and what was taken in goes on through the transform and delivery. With `stored` it is
+   * not a full pass: only the channels {@link takesStored} names take part, and the stored states
+   * are left for the next full pass to read.
    */
-  private async passes(polls: "all" | "due" | "none"): Promise<void> {
-    await this.syncStates();
+  private async passes(polls: "all" | "due" | "none" | "stored"): Promise<void> {
+    if (polls !== "stored") await this.syncStates();
     for (const channel of this.channels) {
+      if (polls === "stored" && !this.takesStored(channel)) continue;
       this.step();
       this.options.fence?.check();
       if (channel.state === "stopped" || channel.loadFailed !== undefined) continue;
@@ -1552,9 +1572,10 @@ export class Engine {
    * the engine-wide `pollInterval`). A source's pass runs beside the loop, so one that hangs holds
    * up no other channel: it is cut off at its deadline, and no pass of that source starts while its
    * last `poll` call has not returned. A pass due while the engine was down is not made up. The loop
-   * waits the poll interval between passes, or less when a source's pass is due sooner or one
-   * ends. Retention runs after the first pass and then once every `retentionInterval`. A source's
-   * `poll` that rejects before its deadline ends the run with that error, as it would a tick. Once
+   * waits the poll interval between passes, or less when a source's pass is due sooner. A message this
+   * engine stores is taken through its own channel at once, inside that wait; one another process
+   * stores, and a delivery due for a retry, wait for the next pass. Retention runs after the first
+   * pass and then once every `retentionInterval`. A source's `poll` that rejects before its deadline ends the run with that error, as it would a tick. Once
    * `signal` aborts, the run drains: every listening source closes (an MLLP connection after the
    * message it is handling and its ACK), a source's pass under way is cut off after what it is
    * storing is stored, its `poll` call is waited for up to its deadline, and a last pass takes what
@@ -1567,7 +1588,7 @@ export class Engine {
     const { pollIntervalMs, retentionIntervalMs } = this.options.project.settings;
     let retentionAt = this.now();
     this.steppedAt = this.monotonic();
-    const schedule = { wake: new AbortController(), failure: undefined };
+    const schedule: LoopSchedule = { wake: new AbortController(), failure: undefined };
     this.schedule = schedule;
     this.cutOff = false;
     this.drainingRun = false;
@@ -1587,6 +1608,7 @@ export class Engine {
     else signal.addEventListener("abort", begin, { once: true });
     try {
       while (!signal.aborted) {
+        schedule.passAsked = false;
         await this.passes("due");
         this.step();
         if (this.now() >= retentionAt) {
@@ -1595,11 +1617,7 @@ export class Engine {
           retentionAt = this.now() + retentionIntervalMs;
         }
         this.raise(schedule);
-        if (schedule.wake.signal.aborted) schedule.wake = new AbortController();
-        await this.wait(
-          this.untilDue(pollIntervalMs),
-          AbortSignal.any([signal, schedule.wake.signal]),
-        );
+        await this.untilNextPass(schedule, signal, pollIntervalMs);
         this.raise(schedule);
       }
       ended = true;
@@ -1680,16 +1698,79 @@ export class Engine {
   }
 
   /** Throws the failure of a pass that ran beside {@link run}'s loop, if one failed. */
-  private raise(schedule: NonNullable<Engine["schedule"]>): void {
+  private raise(schedule: LoopSchedule): void {
     if (schedule.failure !== undefined) throw schedule.failure.error;
   }
 
   /**
-   * How long {@link run}'s loop waits: the poll interval, or less when a running channel's source
-   * has a pass due sooner; 0 when one is due already.
+   * Waits, after a full pass, until the next one: when it is due, when one is asked for, or when
+   * `signal` aborts. Meanwhile it takes each message stored here through its own channel.
+   *
+   * No wake is lost. The loop makes a new `wake`, reads what is waiting and starts its wait with no
+   * `await` between them, so a message stored before that is seen in {@link waiting}, and one stored
+   * after it ends the wait.
    */
-  private untilDue(pollIntervalMs: number): number {
-    let soonest = this.now() + pollIntervalMs;
+  private async untilNextPass(
+    schedule: LoopSchedule,
+    signal: AbortSignal,
+    pollIntervalMs: number,
+  ): Promise<void> {
+    const passedAt = this.now();
+    for (;;) {
+      if (signal.aborted || schedule.passAsked === true || schedule.failure !== undefined) return;
+      const wake = new AbortController();
+      schedule.wake = wake;
+      const dueIn = this.untilDue(passedAt, pollIntervalMs);
+      // A full pass that is due goes first, so messages coming in without a break never put off the
+      // retries, the polls and what other processes stored.
+      if (dueIn > 0 && this.channels.some((channel) => this.takesStored(channel))) {
+        await this.passes("stored");
+        continue;
+      }
+      await this.wait(dueIn, AbortSignal.any([signal, wake.signal]));
+      if (!wake.signal.aborted || dueIn === 0) return;
+    }
+  }
+
+  /**
+   * Whether a pass for messages just stored takes `channel`: one was stored for it, and nothing
+   * holds it. A channel that is held is left to the next full pass, so the loop never spins on it.
+   */
+  private takesStored(channel: RunningChannel): boolean {
+    return (
+      this.waiting.has(channel) &&
+      !this.targetFull.has(channel) &&
+      channel.state !== "stopped" &&
+      channel.loadFailed === undefined
+    );
+  }
+
+  /**
+   * Notes that a message was stored for `channel`, and wakes {@link run}'s loop once the work under
+   * way here has run, so a source answers its sender before the pass for its message starts.
+   */
+  private messageStored(channel: RunningChannel): void {
+    this.waiting.add(channel);
+    setImmediate(() => {
+      this.schedule?.wake.abort();
+    });
+  }
+
+  /** {@link messageStored} for the channel named `name`, which another handed a message to. */
+  private messageHandedTo(name: string): void {
+    for (const channel of this.channels) {
+      if (channel.config.name === name) this.messageStored(channel);
+    }
+  }
+
+  /**
+   * How long until {@link run}'s loop makes its next full pass: what is left of the poll interval
+   * since `passedAt`, when the last one ended, or less when a running channel's source has a pass due
+   * sooner; 0 when one is due already, or when the clock was set back past the last one.
+   */
+  private untilDue(passedAt: number, pollIntervalMs: number): number {
+    if (this.now() < passedAt) return 0;
+    let soonest = passedAt + pollIntervalMs;
     for (const channel of this.channels) {
       if (channel.state !== "running" || channel.connectors.source.poll === undefined) continue;
       soonest = Math.min(soonest, channel.nextPollAt);
@@ -2127,7 +2208,20 @@ export class Engine {
   }
 
   /** One channel's part of a pass. */
-  private async pass(channel: RunningChannel, polls: "all" | "due" | "none"): Promise<void> {
+  private async pass(
+    channel: RunningChannel,
+    polls: "all" | "due" | "none" | "stored",
+  ): Promise<void> {
+    if (polls === "stored") {
+      // Messages stored side by side can commit in another order than their ids, and the transform
+      // takes the lowest id it finds. So those under way are waited for first: a pass woken by the
+      // first to commit would otherwise often go ahead of one stored a moment later.
+      await Promise.all(channel.receiving);
+      await this.transformAll(channel);
+      await this.deliverAll(channel, false);
+      return;
+    }
+    this.targetFull.delete(channel);
     if (channel.state === "running" && polls !== "none" && !this.drainingRun) {
       if (channel.down !== undefined && channel.down.nextAt <= this.now()) {
         await this.syncSource(channel);
@@ -2138,14 +2232,14 @@ export class Engine {
       }
     }
     await this.transformAll(channel);
-    await this.deliverAll(channel);
+    await this.deliverAll(channel, true);
     await this.settleRequeued(channel);
   }
 
   /**
    * Starts a due pass of the channel's source beside {@link run}'s loop. Once it ends the next is
-   * scheduled from then and the loop is woken to transform what it took in; a pass that rejects
-   * before its deadline ends the run.
+   * scheduled from then and the loop is woken to wait for that one; what it took in was noted as it
+   * was stored. A pass that rejects before its deadline ends the run.
    */
   private pollBeside(channel: RunningChannel): void {
     const schedule = this.schedule;
@@ -2310,8 +2404,11 @@ export class Engine {
     if (channel.state === state) return Promise.resolve();
     channel.state = state;
     this.options.logger.info({ event: "channel-state", channel: channel.config.name, state });
-    // A running loop looks at once: a resumed source's pass may be due already.
-    this.schedule?.wake.abort();
+    // A running loop passes at once: a resumed channel has work waiting, or its source a pass due.
+    if (this.schedule !== undefined) {
+      this.schedule.passAsked = true;
+      this.schedule.wake.abort();
+    }
     return this.syncSource(channel);
   }
 
@@ -2611,6 +2708,7 @@ export class Engine {
             received.id,
             sourceFacts(config.source.kind, passed, body.byteLength, receivedAt),
           );
+          this.messageStored(channel);
         }
         settled();
       } catch (error) {
@@ -3014,6 +3112,8 @@ export class Engine {
       const { config, worker } = channel;
       this.options.fence?.check();
       this.step();
+      // Before the read, so a message stored while it is under way is noted again.
+      this.waiting.delete(channel);
       const next = await store.nextToTransform(config.name);
       if (next === undefined) return;
       if (!channel.facts.has(next.id) && channel.receiving.size > 0) {
@@ -3054,7 +3154,10 @@ export class Engine {
         } else {
           const routed = await this.handRoutes(channel, next, transformed, routes);
           // Full: the message stays received, and is run again on a later pass, in its turn.
-          if (routed === "full") return;
+          if (routed === "full") {
+            this.targetFull.add(channel);
+            return;
+          }
           if (routed === "failed") {
             // The transform's outcome is the failure handRoutes recorded: the message ended.
             await this.settle(channel, next.id);
@@ -3323,7 +3426,10 @@ export class Engine {
       return "full";
     }
     // Received once on each channel it was handed to; the channel it came from counted it already.
-    for (const { channel: target } of handOffs) this.options.metrics?.handedIn(target);
+    for (const { channel: target } of handOffs) {
+      this.options.metrics?.handedIn(target);
+      this.messageHandedTo(target);
+    }
     for (const [index, id] of result.ids.entries()) {
       logger.info({
         event: "handed-over",
@@ -3457,6 +3563,7 @@ export class Engine {
     // Delivered on this channel and received once on its target, as any delivery and any message.
     this.options.metrics?.deliveryAttempt(config.name, index, "delivered");
     this.options.metrics?.handedIn(destination.channel);
+    this.messageHandedTo(destination.channel);
     logger.info({
       event: "delivered",
       channel: config.name,
@@ -3590,14 +3697,15 @@ export class Engine {
 
   /**
    * Delivers what the channel has due, one attempt at a time, each cut off at its destination's
-   * deadline by one timer between them all.
+   * deadline by one timer between them all. Without `retries`, a destination whose next delivery is a
+   * retry is left to the next full pass, so messages coming in never quicken the pace of retries.
    */
-  private async deliverAll(channel: RunningChannel): Promise<void> {
+  private async deliverAll(channel: RunningChannel, retries: boolean): Promise<void> {
     const deadline = new DeadlineTimer(() => this.now(), this.wait);
     // The messages whose deliveries ended this pass, each settled once the pass is through.
     const settling = new Set<number>();
     try {
-      await this.deliverEach(channel, deadline, settling);
+      await this.deliverEach(channel, deadline, settling, retries);
     } finally {
       deadline.close();
     }
@@ -3615,6 +3723,7 @@ export class Engine {
     channel: RunningChannel,
     deadline: DeadlineTimer,
     settling: Set<number>,
+    retries: boolean,
   ): Promise<void> {
     const { config, connectors } = channel;
     const { store, logger } = this.options;
@@ -3634,6 +3743,8 @@ export class Engine {
           ? store.nextDelivery(config.name, index, { dueBy: this.now(), key })
           : store.nextDelivery(config.name, index, { key }));
         if (delivery === undefined || delivery.nextAttemptAt > this.now()) break;
+        // 0 until a first attempt puts it off.
+        if (!retries && delivery.nextAttemptAt > 0) break;
         if (tried.has(delivery.id)) break;
         tried.add(delivery.id);
         if (dry) {
