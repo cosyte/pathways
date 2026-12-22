@@ -23,6 +23,7 @@ import { ConfigError } from "../config/load.js";
 import type { DatabaseStorage, ServerStorage, StorageKind } from "../config/schema.js";
 import { secretHolder, secretPlace, secretsOf, type SecretReader } from "../secrets/resolve.js";
 import { clientTlsOptions, loadClientTls } from "../connectors/tls.js";
+import { defaultEntraCredential, entraPassword, type EntraCredential } from "./entra.js";
 
 type Pg = typeof PgModule;
 type Mysql2 = typeof Mysql2Module;
@@ -96,6 +97,31 @@ export interface DialectOptions {
   readonly env: SecretReader;
   /** Imports a driver package. Defaults to a plain `import()`. */
   readonly importDriver?: DriverImport;
+  /**
+   * Makes the credential a PostgreSQL block with `auth: entra` asks for tokens with. Defaults to
+   * `DefaultAzureCredential` from `@azure/identity`; tests pass their own.
+   */
+  readonly entraCredential?: () => Promise<EntraCredential>;
+}
+
+/** The package `auth: entra` asks Microsoft Entra ID for tokens with, an optional peer dependency. */
+const IDENTITY_PACKAGE = "@azure/identity";
+
+/** The credential for `auth: entra`, or a refusal naming the package when it is not installed. */
+async function entraCredentialFor(
+  options: DialectOptions,
+  where: string,
+): Promise<EntraCredential> {
+  try {
+    return await (options.entraCredential ?? defaultEntraCredential)();
+  } catch (error) {
+    // Object() makes a thrown non-object an empty one, with no code.
+    const { code } = Object(error) as { readonly code?: unknown };
+    if (code !== "ERR_MODULE_NOT_FOUND" && code !== "MODULE_NOT_FOUND") throw error;
+    throw new ConfigError([
+      `${where}.auth: entra needs the package ${IDENTITY_PACKAGE}, which is not installed; add it to the project with npm install ${IDENTITY_PACKAGE}`,
+    ]);
+  }
 }
 
 /** The URL schemes each database server's connection URL may use; the first is the one errors name. */
@@ -141,7 +167,10 @@ export async function dialectFor(
   switch (storage.kind) {
     case "postgres": {
       const [pg] = await loadDrivers(storage.kind, load, where);
-      return postgresDialect(pg as Pg, storage, url, tls);
+      if (storage.auth !== "entra") return postgresDialect(pg as Pg, storage, url, tls);
+      entraUrl(url, secretHolder(storage.url), `${where}.url`);
+      const credential = await entraCredentialFor(options, where);
+      return postgresDialect(pg as Pg, storage, url, tls, entraPassword(credential));
     }
     case "mysql": {
       const [mysql2] = await loadDrivers(storage.kind, load, where);
@@ -235,14 +264,63 @@ export function cachedStatements(
 /** TLS options as the drivers take them: verified always, with a CA and client pair when set. */
 type TlsOptions = Readonly<Record<string, unknown>>;
 
+/**
+ * Checks a URL for `auth: entra`: it names the user, the database user the identity signs in as,
+ * and holds no password, since the password is a token asked for per connection.
+ */
+function entraUrl(url: URL, name: string, where: string): void {
+  if (url.password !== "") {
+    throw new ConfigError([
+      `${where}: the URL in ${name} holds a password; with auth: entra the password is an access token, so leave it out`,
+    ]);
+  }
+  if (url.username === "") {
+    throw new ConfigError([
+      `${where}: the URL in ${name} names no user; with auth: entra it names the database user the identity signs in as`,
+    ]);
+  }
+  // A URL with a user and no host does not parse, so readUrl has refused it already.
+  try {
+    address(url, 0);
+  } catch {
+    throw new ConfigError([`${where}: the URL in ${name} is not percent-encoded correctly`]);
+  }
+}
+
+/** The PostgreSQL default port. */
+const POSTGRES_PORT = 5_432;
+
+/**
+ * Where pg connects and as whom. With a password function (`auth: entra`), the URL taken apart, as
+ * pg would read it, with the function as the password: pg reads a URL's empty password over the
+ * one it is given. Without one, the URL as it is.
+ */
+function postgresTarget(
+  url: URL,
+  password: (() => Promise<string>) | undefined,
+): Readonly<Record<string, unknown>> {
+  if (password === undefined) return { connectionString: url.href };
+  const { host, port, user, database } = address(url, POSTGRES_PORT);
+  return {
+    // pg reads the URL's other options (application_name, say) as settings of these names.
+    ...Object.fromEntries(url.searchParams),
+    host,
+    port,
+    user,
+    ...(database === "" ? {} : { database }),
+    password,
+  };
+}
+
 function postgresDialect(
   pg: Pg,
   storage: ServerStorage,
   url: URL,
   tls: TlsOptions | undefined,
+  password?: () => Promise<string>,
 ): Dialect {
   const pool = new pg.Pool({
-    connectionString: url.href,
+    ...postgresTarget(url, password),
     // Always set, so neither the URL nor PGSSLMODE decides: readUrl refuses a URL with TLS options.
     ssl: tls ?? false,
     max: storage.pool.max,
