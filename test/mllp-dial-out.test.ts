@@ -262,6 +262,37 @@ describe("an MLLP source with replyTo", () => {
     sender.socket.destroy();
   });
 
+  it("answers every message it took in there, after the connection they came on is cut off", async () => {
+    const replies = await startPeer();
+    const { sink, stored } = recorder();
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const slow: MessageSink = {
+      ...sink,
+      receive: async (body, options) => {
+        await held;
+        return sink.receive(body, options);
+      },
+    };
+    const { port, events } = await startSource(slow, {
+      replyTo: { host: "127.0.0.1", port: replies.port },
+      drainTimeoutMs: 200,
+    });
+    const sender = await sendOn(port, [MSG(1), MSG(2), MSG(3)]);
+    sender.socket.write("stray bytes");
+    await sender.closed;
+    release();
+    await until(() => replies.connections.filter((c) => c.frames.length > 0).length === 3);
+
+    expect(stored).toEqual([MSG(1), MSG(2), MSG(3)]);
+    expect(replies.connections.flatMap((c) => c.frames.map((ack) => msaOf(ack)))).toEqual([
+      ["AA", "MSG00001"],
+      ["AA", "MSG00002"],
+      ["AA", "MSG00003"],
+    ]);
+    expect(events.map((e) => e.event)).not.toContain("mllp-closed-unanswered");
+  });
+
   it("logs a negative ACK it could not send to replyTo with no message id, since none was stored", async () => {
     const { sink } = recorder(50, true);
     const { port, events } = await startSource(sink, {
@@ -288,6 +319,198 @@ describe("an MLLP source with replyTo", () => {
     await until(() => replies.connections[0]?.frames.length === 1);
     expect(msaOf(replies.connections[0]?.frames[0] ?? "")).toEqual(["AA", "MSG00004"]);
     sender.socket.destroy();
+  });
+});
+
+describe("an MLLP source that dials out, as it stops", () => {
+  it("answers the message it is handling, and neither stores nor answers one that comes after", async () => {
+    const peer = await startPeer({
+      onConnection: ({ socket }) => {
+        socket.write(frame(MSG(1)));
+      },
+    });
+    const { sink, stored } = recorder();
+    let calls = 0;
+    const slow: MessageSink = {
+      ...sink,
+      receive: async (body, options) => {
+        calls += 1;
+        await sleep(200);
+        return sink.receive(body, options);
+      },
+    };
+    const { source } = await startSource(slow, {
+      connect: { host: "127.0.0.1", port: peer.port },
+    });
+    await until(() => calls === 1);
+    const stopping = source.stop();
+    peer.connections[0]?.socket.write(frame(MSG(2)));
+    await stopping;
+    await peer.connections[0]?.closed;
+
+    expect(calls).toBe(1);
+    expect(stored).toEqual([MSG(1)]);
+    expect(peer.connections[0]?.frames.map((ack) => msaOf(ack))).toEqual([["AA", "MSG00001"]]);
+  });
+
+  it.each([
+    ["a frame with a VT inside it", Buffer.from("\u000bnot\u000bHL7\u001c\r", "latin1")],
+    ["bytes outside a frame", Buffer.from("stray bytes")],
+  ])("answers the message it is handling when %s comes after", async (_, behind) => {
+    const peer = await startPeer({
+      onConnection: ({ socket }) => {
+        socket.write(frame(MSG(1)));
+      },
+    });
+    const { sink, stored } = recorder();
+    let calls = 0;
+    const slow: MessageSink = {
+      ...sink,
+      receive: async (body, options) => {
+        calls += 1;
+        await sleep(300);
+        return sink.receive(body, options);
+      },
+    };
+    const { source } = await startSource(slow, {
+      connect: { host: "127.0.0.1", port: peer.port },
+    });
+    await until(() => calls === 1);
+    const stopping = source.stop();
+    peer.connections[0]?.socket.write(behind);
+    await stopping;
+    await peer.connections[0]?.closed;
+
+    expect(stored).toEqual([MSG(1)]);
+    expect(peer.connections[0]?.frames.map((ack) => msaOf(ack))).toEqual([["AA", "MSG00001"]]);
+  });
+
+  it("ends a stop at drainTimeoutMs when the peer never closes its side", async () => {
+    // Held open on the peer's side, past the end the source sends.
+    const server = createNetServer({ allowHalfOpen: true }, (socket) => {
+      taken.push(socket);
+      socket.on("error", () => undefined);
+      socket.resume();
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const { sink, ups } = recorder();
+    const { source } = await startSource(sink, {
+      connect: {
+        host: "127.0.0.1",
+        port: typeof address === "object" && address !== null ? address.port : 0,
+      },
+      drainTimeoutMs: 200,
+    });
+    await until(() => ups.length === 1);
+    const outcome = await Promise.race([
+      source.stop().then(() => "stopped"),
+      sleep(2_000, "still waiting"),
+    ]);
+    expect(outcome).toBe("stopped");
+  });
+
+  it("gives a busy peer time to read its ACK, then dials again though it never closes", async () => {
+    const stray = frame(MSG(2));
+    stray[stray.indexOf("TESTPATIENT", 0, "latin1")] = 0x0b;
+    let connections = 0;
+    let read = "";
+    const server = createNetServer({ allowHalfOpen: true }, (socket) => {
+      taken.push(socket);
+      connections += 1;
+      socket.on("error", () => undefined);
+      if (connections > 1) return;
+      socket.write(Buffer.concat([frame(MSG(1)), stray]));
+      // Busy for 1.5 seconds, then writes again before it reads.
+      setTimeout(() => {
+        socket.write(frame(MSG(3)), () => {
+          socket.on("data", (chunk: Buffer) => (read += chunk.toString("latin1")));
+        });
+      }, 1_500);
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const { sink, stored, ups } = recorder(50);
+    await startSource(sink, {
+      connect: {
+        host: "127.0.0.1",
+        port: typeof address === "object" && address !== null ? address.port : 0,
+      },
+    });
+    await until(() => read !== "");
+    expect(read).toContain("MSA|AA|MSG00001");
+    expect(ups).toHaveLength(1);
+    await until(() => ups.length === 2, 6_000);
+    expect(ups).toHaveLength(2);
+    expect(stored).toEqual([MSG(1)]);
+    // So that the stop after the test has nothing to wait for.
+    for (const socket of taken) socket.destroy();
+  });
+});
+
+describe("an MLLP source that dials out, reading a frame it refuses", () => {
+  it("answers the message before it, stores nothing of it, and says so in the log", async () => {
+    const stray = frame(MSG(2));
+    stray[stray.indexOf("TESTPATIENT", 0, "latin1")] = 0x0b;
+    const peer = await startPeer({
+      onConnection: ({ socket }, index) => {
+        if (index === 0) socket.write(Buffer.concat([frame(MSG(1)), stray]));
+      },
+    });
+    const { sink, stored, downs } = recorder(50);
+    const slow: MessageSink = {
+      ...sink,
+      receive: async (body, options) => {
+        await sleep(100);
+        return sink.receive(body, options);
+      },
+    };
+    const { events } = await startSource(slow, {
+      connect: { host: "127.0.0.1", port: peer.port },
+    });
+    await until(() => peer.connections.length === 2);
+
+    expect(peer.connections[0]?.frames.map((ack) => msaOf(ack))).toEqual([["AA", "MSG00001"]]);
+    expect(stored).toEqual([MSG(1)]);
+    expect(downs.map(({ code }) => code)).toEqual(["MLLP_PAYLOAD_CONTAINS_VT"]);
+    expect(events.filter((e) => e.level === "warn")).toEqual([
+      {
+        level: "warn",
+        event: "mllp-frame-refused",
+        code: "MLLP_PAYLOAD_CONTAINS_VT",
+        byteOffset: frame(MSG(1)).length + stray.indexOf(0x0b, 1),
+      },
+    ]);
+  });
+
+  it("holds the connection for a store that never answers, until drainTimeoutMs is up", async () => {
+    const stray = frame(MSG(2));
+    stray[stray.indexOf("TESTPATIENT", 0, "latin1")] = 0x0b;
+    let heldFor = 0;
+    const peer = await startPeer({
+      onConnection: ({ socket, openedAt }, index) => {
+        if (index !== 0) return;
+        socket.once("close", () => (heldFor = Date.now() - openedAt));
+        socket.write(Buffer.concat([frame(MSG(1)), stray]));
+      },
+    });
+    const { sink } = recorder(50);
+    const { events } = await startSource(
+      { ...sink, receive: () => new Promise<number>(() => undefined) },
+      { connect: { host: "127.0.0.1", port: peer.port }, drainTimeoutMs: 200 },
+    );
+    await until(() => peer.connections.length === 2);
+    expect(peer.connections).toHaveLength(2);
+    expect(peer.connections[0]?.frames).toEqual([]);
+    // Less a little for the timer's own rounding.
+    expect(heldFor).toBeGreaterThanOrEqual(190);
+    expect(events).toContainEqual({
+      level: "warn",
+      event: "mllp-closed-unanswered",
+      messages: 1,
+    });
   });
 });
 

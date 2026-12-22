@@ -455,6 +455,8 @@ export interface ConnectorContext {
    * `http-refused` log line is: a status, never the request.
    */
   readonly onSourceRefused?: ((status: number) => void) | undefined;
+  /** Told of each frame an MLLP source refuses whole, as its `mllp-frame-refused` log line is. */
+  readonly onFrameRefused?: (() => void) | undefined;
 }
 
 /**
@@ -622,6 +624,7 @@ export async function connectorsFor(
         replyTo: source.replyTo,
         connectTimeoutMs: source.connectTimeoutMs,
         onStoreFailure: source.onStoreFailure,
+        onFrameRefused: context.onFrameRefused,
         ...(source.ackBuilder === undefined
           ? {}
           : {
@@ -1291,6 +1294,9 @@ export class Engine {
               drainTimeoutMs: this.drainTimeoutMs(),
               onSourceRefused: (status) => {
                 this.options.metrics?.sourceRefused(config.name, status);
+              },
+              onFrameRefused: () => {
+                this.options.metrics?.frameRefused(config.name);
               },
             }));
         } catch (error) {

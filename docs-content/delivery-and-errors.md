@@ -104,10 +104,13 @@ and `seq`, as above. See
 
 A message the source can take but not read (an HL7 v2 message with no usable MSH header, say) is
 stored, marked failed, and answered `AR`, so it is kept for an operator rather than lost or retried
-forever. A message damaged in transit (the MLLP framing discarded some of its bytes) is stored and
-marked failed the same way, but answered `AE`, so the sender sends it again. A message that repeats an earlier one's sender and control ID is processed as usual and
-flagged as a possible duplicate, never dropped: dropping it would lose a message the sender meant to
-send twice.
+forever. An MLLP frame with a stray start or end byte inside it is the exception: where it ends
+cannot be told, so it is refused whole, with nothing stored and no answer, and the engine logs
+`mllp-frame-refused`. See
+[A frame with a stray VT or FS](./send-and-receive-mllp.md#a-frame-with-a-stray-vt-or-fs).
+
+A message that repeats an earlier one's sender and control ID is processed as usual and flagged as a
+possible duplicate, never dropped: dropping it would lose a message the sender meant to send twice.
 
 ## Transforming
 

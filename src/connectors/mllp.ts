@@ -131,6 +131,12 @@ export const DEFAULT_MLLP_MAX_MESSAGE_SIZE = 4 * 1_024 * 1_024;
 const MAX_REDIAL_WAIT_MS = 300_000;
 
 /**
+ * How long a peer the source dialled may take to close its side once ours has ended: long enough for
+ * a busy one to read its last ACK first, which it could lose if we cut the connection.
+ */
+const DIALLED_CLOSE_GRACE_MS = 5_000;
+
+/**
  * How long an MLLP source that dials out waits before dialling again after `failures` failures in a
  * row, when its sink does not say (the engine's sink does, through `sourceDown`): 1 second, doubling
  * with each failure, to 5 minutes. A connection that opens starts the count again.
@@ -200,9 +206,9 @@ export interface MllpSourceOptions {
    */
   readonly maxConnectionAgeMs?: number | undefined;
   /**
-   * How long {@link MllpSource.stop} lets each connection finish the message it is handling and
-   * send its ACK, in milliseconds, before it cuts off what is left. Defaults to
-   * {@link DEFAULT_DRAIN_TIMEOUT_MS}.
+   * How long a connection that is closing may take to finish the messages it is handling and send
+   * their ACKs, in milliseconds, before it is cut off: at {@link MllpSource.stop}, and when bytes
+   * it cannot read end the connection. Defaults to {@link DEFAULT_DRAIN_TIMEOUT_MS}.
    */
   readonly drainTimeoutMs?: number | undefined;
   /**
@@ -221,7 +227,21 @@ export interface MllpSourceOptions {
   readonly ackBuilder?: AckBuilder;
   /** Told what happens, for the engine to log: ids, codes and error names only. */
   readonly onEvent?: (event: MllpEvent) => void;
+  /** Told of each frame refused whole, as its `mllp-frame-refused` event is: never the frame. */
+  readonly onFrameRefused?: (() => void) | undefined;
 }
+
+/**
+ * The codes of a frame refused whole because where it ends cannot be told: a VT or an FS inside it.
+ * A connection the source dialled reads an FS that no CR follows as `MLLP_FS_WITHOUT_CR` or
+ * `MLLP_LF_AFTER_FS`.
+ */
+const REFUSED_FRAME_CODES: ReadonlySet<string> = new Set([
+  "MLLP_PAYLOAD_CONTAINS_VT",
+  "MLLP_PAYLOAD_CONTAINS_FS",
+  "MLLP_FS_WITHOUT_CR",
+  "MLLP_LF_AFTER_FS",
+]);
 
 interface ConnectionState {
   /** The message being handled on this connection, so the next waits behind it. */
@@ -248,8 +268,11 @@ const MAX_WAITING_PEERS = 1_024;
  *   `AE`;
  * - no usable MSH header (none, no MSH-10, or more than one message in the frame): stored, marked
  *   failed, and answered `AR`;
- * - damaged in transit (the framing discarded bytes of it): stored, marked failed, and answered
- *   `AE`, so the sender sends it again.
+ * - a frame with a start or end byte inside it, whose end cannot be told: refused whole. Nothing of
+ *   it is stored or answered, and the connection closes.
+ *
+ * A connection that ends on bytes it cannot read is held open until each message stored before them
+ * is answered, for at most `drainTimeoutMs`.
  *
  * Messages on one connection are handled one at a time, in order. A message whose sender (MSH-3 and
  * MSH-4) and MSH-10 repeat an earlier one is passed on with a duplicate key, for the engine to flag.
@@ -271,7 +294,6 @@ export class MllpSource implements SourceConnector {
    * connection opens until its first message: the connection's state takes it from there.
    */
   private readonly peers = new Map<string, string>();
-  private stopping = false;
   private refused = 0;
   /** Aborted at stop, to end the dial loop of a source that dials out. */
   private dialling: AbortController | undefined;
@@ -313,7 +335,6 @@ export class MllpSource implements SourceConnector {
    */
   async start(sink: MessageSink): Promise<void> {
     const { tls: material, port, host, receiveTimeoutMs, connect } = this.options;
-    this.stopping = false;
     if (connect !== undefined) {
       const dialling = new AbortController();
       this.dialling = dialling;
@@ -321,19 +342,20 @@ export class MllpSource implements SourceConnector {
       return;
     }
     const server = createServer({
-      onMessage: (payload, meta, conn) => {
-        this.accept(sink, payload, meta, conn);
-      },
+      // The server holds the connection open for the promise this returns.
+      onMessage: (payload, meta, conn) => this.accept(sink, payload, meta, conn),
       // The host is the operator's own setting, so binding every interface is theirs to choose.
       allowWildcardBind: true,
       maxConnections: this.options.maxConnections ?? DEFAULT_MLLP_MAX_CONNECTIONS,
       framing: { maxFrameSizeBytes: this.options.maxMessageSize ?? DEFAULT_MLLP_MAX_MESSAGE_SIZE },
+      drainTimeoutMs: this.options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS,
       // The library's idle timer restarts only when a whole message arrives, so it also ends a
       // connection that sent part of a frame and stalled.
       ...(receiveTimeoutMs === undefined ? {} : { deadPeerTimeoutMs: receiveTimeoutMs }),
       ...(material === undefined ? {} : { tls: mllpServerTlsOptions(material) }),
     });
     server.on("error", (error: unknown) => {
+      if (this.refusedFrame(error) || cutOffByUs(error)) return;
       this.report("warn", "mllp-source-error", describeError(error));
     });
     server.on("tlsClientError", (event: { readonly code: string | null }) => {
@@ -375,7 +397,6 @@ export class MllpSource implements SourceConnector {
    * it again.
    */
   async stop(): Promise<void> {
-    this.stopping = true;
     this.peers.clear();
     const timeoutMs = this.options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
     const server = this.server;
@@ -383,8 +404,8 @@ export class MllpSource implements SourceConnector {
     // A dialled connection closes the same way: its close waits for its own work, cut off at the
     // timeout (the abort handler in `read`).
     this.dialling?.abort();
-    // Each connection's close waits for its own work (`beforeClose`, set when it brings its first
-    // message), and the server cuts off whatever is still open at the timeout.
+    // Each connection's close waits for its own work (what `accept` returns), and the server cuts
+    // off whatever is still open at the timeout.
     await server?.close({ drainTimeoutMs: timeoutMs });
     // A store cut off at the timeout may still be under way: it is waited for no longer than that.
     const waited = new AbortController();
@@ -449,13 +470,15 @@ export class MllpSource implements SourceConnector {
     const conn = new Connection({
       transport,
       framing: { maxFrameSizeBytes: this.options.maxMessageSize ?? DEFAULT_MLLP_MAX_MESSAGE_SIZE },
+      drainTimeoutMs: this.options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS,
     });
     let code = "MLLP_CONNECTION_CLOSED";
     conn.on("error", (error: unknown) => {
       code = describeError(error).code ?? code;
+      this.refusedFrame(error);
     });
     conn.on("message", (event: MessageMeta & { readonly payload: Buffer }) => {
-      this.accept(sink, event.payload, event, conn);
+      conn.holdOpenFor(this.accept(sink, event.payload, event, conn));
     });
     const { receiveTimeoutMs } = this.options;
     let idle: NodeJS.Timeout | undefined;
@@ -476,13 +499,22 @@ export class MllpSource implements SourceConnector {
         resolve(code);
       });
     });
+    // Our side has ended, with every ACK written out: a peer that never closes its own must not
+    // hold up the next dial. On a socket that has closed by then this does nothing.
+    socket.once("finish", () => {
+      setTimeout(() => socket.destroy(), DIALLED_CLOSE_GRACE_MS).unref();
+    });
     // A stop closes the connection once the message it is handling has been stored and answered
-    // (`beforeClose`), and cuts it off at `drainTimeoutMs`. One that came as the stop began is
-    // closed at once.
+    // (`holdOpenFor`, above), and cuts it off at `drainTimeoutMs`. One that came as the stop
+    // began is closed at once. It reads nothing more first, as the server does: bytes it cannot
+    // read would otherwise cut the connection before that answer. A peer that has not closed its
+    // side by `drainTimeoutMs` is not waited for either.
     const onAbort = (): void => {
-      void conn.close({
-        drainTimeoutMs: this.options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS,
-      });
+      const drainTimeoutMs = this.options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
+      conn.stopReading();
+      // Within the connection's own drain timeout, set above to the same time.
+      void conn.close();
+      setTimeout(() => socket.destroy(), drainTimeoutMs).unref();
     };
     /* v8 ignore next -- a stop that lands between the connection opening and this line */
     if (signal.aborted) onAbort();
@@ -494,8 +526,19 @@ export class MllpSource implements SourceConnector {
     return closed;
   }
 
-  private accept(sink: MessageSink, payload: Buffer, meta: MessageMeta, conn: Connection): void {
-    if (this.stopping) return;
+  /**
+   * Queues one message behind those its connection already brought, and resolves once it is stored
+   * and answered, or was not and never will be. A close of the connection (the source stopping, or
+   * bytes behind this message that cannot be read) must wait for that, or the sender would send a
+   * stored message again; the connection's drain timeout cuts the wait off, and a message still
+   * queued then is not started. Never rejects.
+   */
+  private accept(
+    sink: MessageSink,
+    payload: Buffer,
+    meta: MessageMeta,
+    conn: Connection,
+  ): Promise<void> {
     let state = this.states.get(conn);
     if (state === undefined) {
       const { remoteAddress } = conn.getStats();
@@ -512,15 +555,12 @@ export class MllpSource implements SourceConnector {
         },
       };
       this.states.set(conn, state);
-      // A close (the source stopping) waits for the message this connection is handling to be
-      // stored and answered; the connection's own drain timeout cuts that wait off.
-      const waitFor = state;
-      conn.beforeClose = () => waitFor.tail;
+      this.watch(conn, state);
     }
     const current = state;
     current.queued += 1;
     const task = current.tail
-      .then(() => this.handle(sink, payload, meta, conn, current))
+      .then(() => this.handle(sink, payload, conn, current))
       .then(() => {
         current.queued -= 1;
         if (this.options.keepOpen === false && current.queued === 0) finish(conn, current);
@@ -534,6 +574,42 @@ export class MllpSource implements SourceConnector {
     current.tail = task;
     this.pending.add(task);
     void task.then(() => this.pending.delete(task));
+    return task;
+  }
+
+  /**
+   * When we cut a connection off with messages unanswered (a wait that ran out, or the receive
+   * timeout), starts none of those still queued: none of them can be answered here, so the sender
+   * sends them again. The one being stored goes on. With `replyTo` each can still be answered, and
+   * a sender that hung up itself may not send again, so then every message is handled.
+   *
+   * Reports how many messages had no answer then, and when the sender hung up while the connection
+   * was closing and waiting for them.
+   */
+  private watch(conn: Connection, state: ConnectionState): void {
+    if (this.options.replyTo !== undefined) return;
+    conn.on("stateChange", ({ from, to }: { readonly from: string; readonly to: string }) => {
+      // DISCONNECTED is the sender's own close, or ours with every message answered.
+      const cutOff = to === "CLOSED" && from !== "DISCONNECTED";
+      // Any other end of a connection that was closing is the sender hanging up meanwhile.
+      if (!cutOff && from !== "DRAINING") return;
+      if (state.closed || state.queued === 0) return;
+      if (cutOff) state.closed = true;
+      this.report("warn", "mllp-closed-unanswered", { messages: state.queued });
+    });
+  }
+
+  /**
+   * Reports a connection's error when it is a frame refused whole, by its code and where in the
+   * connection's bytes the stray one stood; says whether it was.
+   */
+  private refusedFrame(value: unknown): boolean {
+    // A connection's error comes wrapped with the connection's id; the listener's own does not.
+    const cause = (value as { error?: { cause?: unknown } }).error?.cause;
+    if (!(cause instanceof MllpFramingError) || !REFUSED_FRAME_CODES.has(cause.code)) return false;
+    this.options.onFrameRefused?.();
+    this.report("warn", "mllp-frame-refused", { code: cause.code, byteOffset: cause.byteOffset });
+    return true;
   }
 
   /** Whether `conn` is older than `maxConnectionAgeMs`, when one is set. */
@@ -550,16 +626,13 @@ export class MllpSource implements SourceConnector {
   private async handle(
     sink: MessageSink,
     payload: Buffer,
-    meta: MessageMeta,
     conn: Connection,
     state: ConnectionState,
   ): Promise<void> {
     if (state.closed) return;
     try {
       const reading = readHeader(payload);
-      const damaged = meta.warnings.some((warning) => warning.code === "MLLP_TRAILING_BYTES");
-      const problem = damaged ? "MLLP_TRAILING_BYTES" : reading.problem;
-      const header = reading.header;
+      const { header, problem } = reading;
 
       let messageId: number;
       try {
@@ -605,7 +678,7 @@ export class MllpSource implements SourceConnector {
       const request: AckRequest =
         problem === undefined
           ? { code: "AA", reason: "stored", problem, header, messageId }
-          : { code: damaged ? "AE" : "AR", reason: "unreadable", problem, header, messageId };
+          : { code: "AR", reason: "unreadable", problem, header, messageId };
       await this.answer(conn, state, request);
     } catch (error) {
       // Unreachable by design; if it happens, the sender gets no ACK and sends again.
@@ -717,6 +790,21 @@ export function rememberPeer(
     }
   }
   peers.set(id, subject);
+}
+
+/**
+ * Whether a connection's error only says that a close we began ended with work unanswered, at its
+ * bound or because the sender closed first. `mllp-closed-unanswered` reports both, except with
+ * `replyTo`, where each message can still be answered. A connection that failed meanwhile has the
+ * failure's code, and is reported by that too.
+ */
+function cutOffByUs(value: unknown): boolean {
+  const { error } = value as { readonly error?: unknown };
+  return (
+    error instanceof MllpConnectionError &&
+    error.phase === "close" &&
+    codeOf(error.cause) === undefined
+  );
 }
 
 function close(conn: Connection, state: ConnectionState): void {

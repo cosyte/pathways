@@ -1,5 +1,7 @@
+import { connect } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { MllpConnectionError, type MllpServer } from "@cosyte/mllp";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import {
@@ -9,7 +11,7 @@ import {
   type MllpEvent,
   type MllpSourceOptions,
 } from "../src/connectors/mllp.js";
-import type { MessageSink, ReceiveOptions } from "../src/connectors/types.js";
+import { PassFailed, type MessageSink, type ReceiveOptions } from "../src/connectors/types.js";
 import {
   ADT_A01,
   ADT_A08,
@@ -71,7 +73,22 @@ async function startSource(
   return { source, port: source.port ?? 0, events };
 }
 
+const VT = "\u000b";
+const FS = "\u001c";
+
+/** `text` framed by hand, since the library refuses to frame a body that holds a VT or an FS. */
+const framedByHand = (text: string): Buffer => Buffer.from(`${VT}${text}${FS}\r`, "latin1");
+
+/** A frame of `text` with `stray` in front of its patient's name. */
+const strayed = (text: string, stray: string): Buffer =>
+  framedByHand(text.replace("TESTPATIENT", `${stray}TESTPATIENT`));
+
 const MSG = (n: number): string => ADT_A01.replace("MSG00001", `MSG0000${n}`);
+
+/** Waits until `check` holds, for at most `ms`. */
+async function until(check: () => boolean, ms = 3_000): Promise<void> {
+  for (const end = Date.now() + ms; !check() && Date.now() < end;) await sleep(5);
+}
 
 /** Whether a body holds an MLLP start or end byte, which the frame reader acts on. */
 function framed(body: string): boolean {
@@ -262,12 +279,13 @@ describe("MllpSource", () => {
     },
   );
 
-  // A VT or an FS inside a frame never reaches the parser here: the frame reader ends the frame at
-  // an FS and starts a new one at a VT. So two results joined by them with no line break reach the
-  // sink apart, or not at all, and never as one body holding both patients.
+  // A VT or an FS inside a frame never reaches the parser here: the frame reader refuses such a
+  // frame whole, and only an FS that the next frame's VT follows is the end of one. So two results
+  // joined by them with no line break reach the sink apart, or not at all, and never as one body
+  // holding both patients.
   it.each([
-    ["an FS", "\u001c", [["MSG00001", undefined]], []],
-    ["a VT", "\u000b", [["MSG00002", "inbound: MLLP_TRAILING_BYTES"]], ["AE"]],
+    ["an FS", "\u001c", [], []],
+    ["a VT", "\u000b", [], []],
     [
       "an FS and a VT",
       "\u001c\u000b",
@@ -303,21 +321,52 @@ describe("MllpSource", () => {
     },
   );
 
-  it("stores a message whose framing lost bytes as failed, and answers AE so it is sent again", async () => {
-    const { sink, received } = recordingSink();
-    const { port } = await startSource(sink);
-    // A frame that starts, is abandoned, and a whole one after it: the decoder drops the first part.
-    const damaged = Buffer.concat([
-      Buffer.from([0x0b]),
-      Buffer.from("MSH|^~\\&|SYNTH|TESTFAC", "latin1"),
-      Buffer.from([0x0b]),
-      Buffer.from(ADT_A01, "latin1"),
-      Buffer.from([0x1c, 0x0d]),
-    ]);
-    const { replies } = await exchange(port, [damaged], { replies: 1 });
+  it.each([
+    ["a VT", VT, "MLLP_PAYLOAD_CONTAINS_VT"],
+    ["an FS", FS, "MLLP_PAYLOAD_CONTAINS_FS"],
+  ])(
+    "refuses a frame with %s inside it whole: nothing stored, no answer, one log event, closed",
+    async (_, stray, code) => {
+      const { sink, calls } = recordingSink();
+      const { port, events } = await startSource(sink);
+      const refused = strayed(ADT_A01, stray);
+      // A sender that sends the same frame again gets the same outcome, and a line each time.
+      for (let i = 0; i < 2; i += 1) {
+        expect(await exchange(port, [refused], { replies: 1 })).toEqual({
+          replies: [],
+          closed: true,
+        });
+      }
 
-    expect(received.map((r) => r.options)).toEqual([{ failure: "inbound: MLLP_TRAILING_BYTES" }]);
-    expect(msaOf(replies[0] ?? "")).toEqual(["AE", "MSG00001"]);
+      expect(calls()).toBe(0);
+      const offset = 1 + ADT_A01.indexOf("TESTPATIENT");
+      expect(events.filter((e) => e.level === "warn")).toEqual([
+        { level: "warn", event: "mllp-frame-refused", code, byteOffset: offset },
+        { level: "warn", event: "mllp-frame-refused", code, byteOffset: offset },
+      ]);
+      expect(JSON.stringify(events)).not.toContain("TESTPATIENT");
+      // The source takes the next sender's message as before.
+      const next = await exchange(port, [MSG(2)], { replies: 1 });
+      expect(next.replies.map(msaOf)).toEqual([["AA", "MSG00002"]]);
+    },
+  );
+
+  it.each([
+    ["FS FS CR", `${FS}${FS}\r`],
+    ["FS SP CR", `${FS} \r`],
+    ["FS NUL", `${FS}\u0000`],
+  ])("refuses a frame that ends in %s, which is not the trailer FS CR", async (_, trailer) => {
+    const { sink, calls } = recordingSink();
+    const { port, events } = await startSource(sink);
+    const write = Buffer.from(`${VT}${ADT_A01}${trailer}`, "latin1");
+    expect(await exchange(port, [write], { replies: 1 })).toEqual({ replies: [], closed: true });
+    expect(calls()).toBe(0);
+    expect(events).toContainEqual({
+      level: "warn",
+      event: "mllp-frame-refused",
+      code: "MLLP_PAYLOAD_CONTAINS_FS",
+      byteOffset: 1 + ADT_A01.length,
+    });
   });
 
   it("answers in Latin-1 a message that declares it in MSH-18, so MSA-2 echoes the control ID byte for byte", async () => {
@@ -386,6 +435,34 @@ describe("MllpSource", () => {
     });
   });
 
+  it("tells a custom ACK builder why a message it stored as failed is refused", async () => {
+    const { sink } = recordingSink();
+    const { port } = await startSource(sink, {
+      ackBuilder: ({ code, reason, problem, messageId }) =>
+        Buffer.from(
+          `MSH|^~\\&|CUSTOM\rMSA|${code}|${[reason, problem, String(messageId)].join(" ")}\r`,
+        ),
+    });
+    const { replies } = await exchange(port, ["not an HL7 message"], { replies: 1 });
+    expect(replies.map(msaOf)).toEqual([["AR", "unreadable HL7_NO_MSH_SEGMENT 1"]]);
+  });
+
+  it("reports a port it cannot listen on by code, and rejects the start", async () => {
+    const { sink } = recordingSink();
+    const { port } = await startSource(sink);
+    const events: MllpEvent[] = [];
+    const second = new MllpSource({
+      host: "127.0.0.1",
+      port,
+      tls: undefined,
+      onEvent: (event) => events.push(event),
+    });
+    await expect(second.start(sink)).rejects.toThrow();
+    expect(events).toEqual([
+      { level: "warn", event: "mllp-source-error", name: "Error", code: "EADDRINUSE" },
+    ]);
+  });
+
   it("closes the connection when the ACK cannot be framed", async () => {
     const { sink, received } = recordingSink();
     const { port, events } = await startSource(sink, {
@@ -423,6 +500,280 @@ describe("MllpSource", () => {
       level: "warn",
       code: expect.stringMatching(/^MLLP_[A-Z_]+$/) as unknown,
     });
+  });
+});
+
+describe("MllpSource, with a message stored and bytes behind it that end the connection", () => {
+  const good = (n: number): Buffer => framedByHand(MSG(n));
+  const bad = strayed(MSG(9), VT);
+
+  it.each([
+    ["a frame with a VT inside it", bad],
+    ["a frame with an FS inside it", strayed(MSG(9), FS)],
+    ["bytes outside a frame", Buffer.from("stray bytes")],
+  ])("answers the message before it closes on %s in the same write", async (_, behind) => {
+    const { sink, received } = recordingSink();
+    const { port, events } = await startSource(sink);
+    const result = await exchange(port, [Buffer.concat([good(1), behind])], { replies: 2 });
+
+    expect(result.replies.map(msaOf)).toEqual([["AA", "MSG00001"]]);
+    expect(result.closed).toBe(true);
+    expect(received.map((r) => r.body)).toEqual([MSG(1)]);
+    // Every message was answered, so there is nothing more to say.
+    expect(events.map((e) => e.event)).not.toContain("mllp-closed-unanswered");
+  });
+
+  it("answers every message that came before it, in order, however slow the store", async () => {
+    const { sink, received } = recordingSink(() => sleep(100));
+    const { port } = await startSource(sink);
+    const write = Buffer.concat([good(1), good(2), good(3), bad, good(4)]);
+    const result = await exchange(port, [write], { replies: 4 });
+
+    // What came behind the refused frame is neither stored nor answered.
+    expect(result.replies.map(msaOf)).toEqual([
+      ["AA", "MSG00001"],
+      ["AA", "MSG00002"],
+      ["AA", "MSG00003"],
+    ]);
+    expect(result.closed).toBe(true);
+    expect(received.map((r) => r.body)).toEqual([MSG(1), MSG(2), MSG(3)]);
+  });
+
+  it("sends no AA for a message whose store fails while the connection is held open", async () => {
+    const failing = (): ReturnType<typeof recordingSink> =>
+      recordingSink(async (index) => {
+        await sleep(50);
+        if (index === 1) throw new Error("synthetic disk full");
+      });
+    const write = Buffer.concat([good(1), good(2), good(3), bad]);
+
+    const closing = failing();
+    const { port, events } = await startSource(closing.sink);
+    const result = await exchange(port, [write], { replies: 4 });
+    expect(result.replies.map(msaOf)).toEqual([["AA", "MSG00001"]]);
+    expect(result.closed).toBe(true);
+    // The third is not stored either, so it cannot overtake the second.
+    expect(closing.calls()).toBe(2);
+    // We closed it over the store, which has its own line, not over a wait that ran out.
+    expect(events.map((e) => e.event)).toContain("mllp-store-failed");
+    expect(events.map((e) => e.event)).not.toContain("mllp-closed-unanswered");
+
+    const answering = failing();
+    const second = await startSource(answering.sink, { onStoreFailure: "AE" });
+    const answered = await exchange(second.port, [write], { replies: 4 });
+    expect(answered.replies.map(msaOf)).toEqual([
+      ["AA", "MSG00001"],
+      ["AE", "MSG00002"],
+      ["AA", "MSG00003"],
+    ]);
+    expect(answered.closed).toBe(true);
+  });
+
+  it("on a channel that stores nothing, answers AA only for what every destination accepted", async () => {
+    const { sink } = recordingSink(async (index) => {
+      await sleep(50);
+      if (index === 1) throw new PassFailed("DESTINATION_REJECTED", true);
+      if (index === 2) throw new PassFailed("DESTINATION_FAILED", false);
+    });
+    const { port } = await startSource(sink);
+    const write = Buffer.concat([good(1), good(2), good(3), good(4), bad]);
+    const result = await exchange(port, [write], { replies: 5 });
+    expect(result.replies.map(msaOf)).toEqual([
+      ["AA", "MSG00001"],
+      ["AE", "MSG00002"],
+    ]);
+    expect(result.closed).toBe(true);
+  });
+
+  it("keeps the message, and serves other senders, when the sender hangs up meanwhile", async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { sink, received, calls } = recordingSink((index) =>
+      index === 0 ? held : Promise.resolve(),
+    );
+    const { source, port, events } = await startSource(sink);
+    const socket = connect({ host: "127.0.0.1", port });
+    socket.on("error", () => undefined);
+    socket.write(Buffer.concat([good(1), bad]));
+    await until(() => calls() === 1);
+    socket.destroy();
+    await until(() => source.openConnections === 0);
+    release();
+    await until(() => received.length === 1);
+
+    expect(received.map((r) => r.body)).toEqual([MSG(1)]);
+    const next = await exchange(port, [MSG(2)], { replies: 1 });
+    expect(next.replies.map(msaOf)).toEqual([["AA", "MSG00002"]]);
+    expect(events.filter((e) => e.event === "mllp-source-failed")).toEqual([]);
+  });
+
+  it("answers the message when the source stops while the connection is held open", async () => {
+    const { sink, received, calls } = recordingSink(() => sleep(200));
+    const { source, port } = await startSource(sink);
+    const sending = exchange(port, [Buffer.concat([good(1), bad])], { replies: 2 });
+    await until(() => calls() === 1);
+    await source.stop();
+
+    expect(received).toHaveLength(1);
+    const { replies, closed } = await sending;
+    expect(replies.map(msaOf)).toEqual([["AA", "MSG00001"]]);
+    expect(closed).toBe(true);
+  });
+
+  it("closes without an answer once drainTimeoutMs is up, when the store never answers", async () => {
+    const { sink, received, calls } = recordingSink(() => new Promise<void>(() => undefined));
+    const { source, port, events } = await startSource(sink, { drainTimeoutMs: 200 });
+    const began = Date.now();
+    const result = await exchange(port, [Buffer.concat([good(1), bad])], { replies: 1 });
+
+    expect(result).toEqual({ replies: [], closed: true });
+    // Held for the bound, less a little for the timer's own rounding.
+    expect(Date.now() - began).toBeGreaterThanOrEqual(190);
+    expect(calls()).toBe(1);
+    expect(received).toEqual([]);
+    await until(() => source.openConnections === 0);
+    expect(source.openConnections).toBe(0);
+    expect(events.filter((e) => e.level === "warn")).toEqual([
+      expect.objectContaining({ event: "mllp-frame-refused" }),
+      { level: "warn", event: "mllp-closed-unanswered", messages: 1 },
+    ]);
+  });
+
+  it("once the wait is cut off, finishes the message it is storing and starts none behind it", async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { sink, received, calls } = recordingSink((index) =>
+      index === 1 ? held : Promise.resolve(),
+    );
+    const { port, events } = await startSource(sink, { drainTimeoutMs: 200 });
+    const write = Buffer.concat([good(1), good(2), good(3), good(4), bad]);
+    const result = await exchange(port, [write], { replies: 5 });
+    release();
+    await until(() => received.length === 2);
+    await sleep(50);
+
+    expect(result.replies.map(msaOf)).toEqual([["AA", "MSG00001"]]);
+    expect(result.closed).toBe(true);
+    // The sender, with no answer to the last three, sends them again.
+    expect(received.map((r) => r.body)).toEqual([MSG(1), MSG(2)]);
+    expect(calls()).toBe(2);
+    expect(events.filter((e) => e.event === "mllp-closed-unanswered")).toEqual([
+      { level: "warn", event: "mllp-closed-unanswered", messages: 3 },
+    ]);
+    expect(JSON.stringify(events)).not.toContain("MSG0000");
+  });
+
+  it("still stores every message of a sender that hung up, past the receive timeout too", async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { sink, received, calls } = recordingSink((index) =>
+      index === 0 ? held : Promise.resolve(),
+    );
+    const { source, port, events } = await startSource(sink, { receiveTimeoutMs: 300 });
+    const socket = connect({ host: "127.0.0.1", port });
+    socket.on("error", () => undefined);
+    socket.write(Buffer.concat([good(1), good(2), good(3)]));
+    await until(() => calls() === 1);
+    socket.destroy();
+    await until(() => source.openConnections === 0);
+    await sleep(400);
+    release();
+    await until(() => received.length === 3);
+
+    expect(received.map((r) => r.body)).toEqual([MSG(1), MSG(2), MSG(3)]);
+    expect(events.map((e) => e.event)).not.toContain("mllp-closed-unanswered");
+  });
+});
+
+describe("MllpSource, cutting off a connection whose message is not answered yet", () => {
+  const never = (): ReturnType<typeof recordingSink> =>
+    recordingSink(() => new Promise<void>(() => undefined));
+
+  it("says so once at a stop whose drain timeout is up, and logs no error for it", async () => {
+    const { sink, calls } = never();
+    const { source, port, events } = await startSource(sink, { drainTimeoutMs: 200 });
+    const sending = exchange(port, [MSG(1), MSG(2)], { replies: 1 });
+    await until(() => calls() === 1);
+    await source.stop();
+
+    expect(await sending).toEqual({ replies: [], closed: true });
+    expect(events.filter((e) => e.level === "warn")).toEqual([
+      { level: "warn", event: "mllp-closed-unanswered", messages: 2 },
+    ]);
+  });
+
+  it("logs the code of a connection the sender reset while the source was stopping", async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { sink, calls } = recordingSink(() => held);
+    const { source, port, events } = await startSource(sink);
+    const socket = connect({ host: "127.0.0.1", port });
+    socket.on("error", () => undefined);
+    socket.write(framedByHand(MSG(1)));
+    await until(() => calls() === 1);
+    const stopping = source.stop();
+    socket.resetAndDestroy();
+    await until(() => events.some((e) => e.event === "mllp-source-error"));
+    release();
+    await stopping;
+
+    expect(events.filter((e) => e.level === "warn")).toEqual([
+      {
+        level: "warn",
+        event: "mllp-source-error",
+        name: "MllpConnectionError",
+        code: "ECONNRESET",
+      },
+      { level: "warn", event: "mllp-closed-unanswered", messages: 1 },
+    ]);
+  });
+
+  it("says so once when the sender closes first while the source is stopping, and stores both", async () => {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { sink, received, calls } = recordingSink(() => held);
+    const { source, port, events } = await startSource(sink);
+    const socket = connect({ host: "127.0.0.1", port });
+    socket.on("error", () => undefined);
+    socket.write(Buffer.concat([framedByHand(MSG(1)), framedByHand(MSG(2))]));
+    await until(() => calls() === 1);
+    const stopping = source.stop();
+    socket.end();
+    await until(() => events.some((e) => e.event === "mllp-closed-unanswered"));
+    release();
+    await stopping;
+
+    expect(received.map((r) => r.body)).toEqual([MSG(1), MSG(2)]);
+    expect(events.filter((e) => e.level === "warn")).toEqual([
+      { level: "warn", event: "mllp-closed-unanswered", messages: 2 },
+    ]);
+  });
+
+  it("logs any other connection error, with a code or without", async () => {
+    const { source, events } = await startSource(recordingSink().sink);
+    const { server } = source as unknown as { server: MllpServer };
+    const error = new MllpConnectionError("synthetic", {
+      cause: new Error("synthetic"),
+      phase: "receive",
+    });
+    server.emit("error", { connectionId: "1", error });
+    server.emit("error", { connectionId: "1", error: new Error("synthetic") });
+    expect(events.filter((e) => e.level === "warn").map((e) => [e.event, e["name"]])).toEqual([
+      ["mllp-source-error", "MllpConnectionError"],
+      ["mllp-source-error", "Error"],
+    ]);
+  });
+
+  it("says so once when the receive timeout closes it", async () => {
+    const { sink } = never();
+    const { port, events } = await startSource(sink, {
+      receiveTimeoutMs: 200,
+      drainTimeoutMs: 200,
+    });
+    expect(await exchange(port, [MSG(1)], { replies: 1 })).toEqual({ replies: [], closed: true });
+    expect(events.filter((e) => e.level === "warn")).toEqual([
+      { level: "warn", event: "mllp-closed-unanswered", messages: 1 },
+    ]);
   });
 });
 

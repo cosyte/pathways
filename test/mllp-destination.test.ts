@@ -1,4 +1,9 @@
-import { createServer as createNetServer, type Server, type Socket } from "node:net";
+import {
+  createServer as createNetServer,
+  type AddressInfo,
+  type Server,
+  type Socket,
+} from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -124,6 +129,27 @@ describe("MllpDestination", () => {
     expect(await outcome(sender.deliver(message(1)))).toMatchObject({ code });
     await sender.deliver(message(1));
     expect(receiver.connections()).toBe(2);
+  });
+
+  it("asks for a retry on an ACK with a framing byte inside it, and never rejects the message", async () => {
+    // Written by hand: the library refuses to frame a body that holds a VT.
+    const receiver = createNetServer((socket: Socket) => {
+      socket.on("error", () => undefined);
+      socket.once("data", () => {
+        const ack = ackText("AA", "MSG00001").replace("LAB", "L\u000bAB");
+        socket.write(Buffer.from(`\u000b${ack}\u001c\r`, "latin1"));
+      });
+    });
+    await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = receiver.address() as AddressInfo;
+      const error = await outcome(destination(port).deliver(message(1)));
+      expect(error).toBeInstanceOf(MllpDeliveryError);
+      expect(error).toMatchObject({ code: "MLLP_PAYLOAD_CONTAINS_VT" });
+      expect(error).not.toBeInstanceOf(DeliveryRejected);
+    } finally {
+      await new Promise<void>((resolve) => receiver.close(() => resolve()));
+    }
   });
 
   it("delivers an output with no HL7 header on any positive ACK, with nothing to match", async () => {
