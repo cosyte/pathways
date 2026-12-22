@@ -61,10 +61,19 @@ export type HeldCertificate =
   | DatedCertificate
   | { readonly place: CertificatePlace; readonly failure: { readonly code: string | undefined } };
 
-type TlsFiles = MllpTlsChoices & {
+/** The certificate files a `tls:` block can name. */
+type TlsFiles = Pick<MllpTlsChoices, "pfx" | "passphrase"> & {
   readonly cert?: string | undefined;
   readonly ca?: string | undefined;
 };
+
+/** What any source or storage block holds of TLS: nothing, for a kind that has none. */
+interface TlsBlock {
+  readonly kind: string;
+  readonly tls?: TlsFiles | undefined;
+  /** An MLLP source's, when it dials its sender. */
+  readonly connect?: unknown;
+}
 
 /**
  * Reads the certificates of the engine's own endpoints: the health endpoint's, unless `once` (a
@@ -80,13 +89,12 @@ export function engineCertificates(
   secrets: Secrets,
   once: boolean,
 ): HeldCertificate[] {
-  const { health, storage } = project;
+  const { health } = project;
+  const storage: TlsBlock = project.storage;
   return read(
     [
       ...(once ? [] : filesOf(health?.tls, "server", { endpoint: "health" }, "health")),
-      ...("tls" in storage
-        ? filesOf(storage.tls, "client", { endpoint: "storage" }, `storage.${storage.kind}`)
-        : []),
+      ...filesOf(storage.tls, "client", { endpoint: "storage" }, `storage.${storage.kind}`),
       ...hookFiles(project.hooks, {}),
     ],
     secrets,
@@ -114,14 +122,12 @@ export function channelCertificates(
 }
 
 function channelFiles(channel: ChannelConfig, dryRun: boolean): CertificateFile[] {
-  const { name, source } = channel;
-  const files: CertificateFile[] = [];
-  if (source.kind === "http" || source.kind === "mllp" || source.kind === "tcp") {
-    // A source that dials its sender is the client of that connection.
-    const role = source.kind === "mllp" && source.connect !== undefined ? "client" : "server";
-    const at = { channel: name, endpoint: "source" } as const;
-    files.push(...filesOf(source.tls, role, at, `source.${source.kind}`));
-  }
+  const { name } = channel;
+  const source: TlsBlock = channel.source;
+  // A source that dials its sender is the client of that connection.
+  const role = source.connect === undefined ? "server" : "client";
+  const at = { channel: name, endpoint: "source" } as const;
+  const files = filesOf(source.tls, role, at, `source.${source.kind}`);
   for (const [index, destination] of channel.destinations.entries()) {
     if (runsDry(channel, index, dryRun)) continue;
     const at = { channel: name, endpoint: "destination", destination: index } as const;
@@ -132,19 +138,11 @@ function channelFiles(channel: ChannelConfig, dryRun: boolean): CertificateFile[
   return files;
 }
 
+/** A destination's TLS files: an SMTP one's `tls` is its mode, with the CA beside it. */
 function destinationTls(destination: DestinationConfig): TlsFiles | undefined {
-  switch (destination.kind) {
-    case "http":
-    case "mllp":
-    case "tcp":
-      return destination.tls;
-    case "smtp":
-      return { ca: destination.ca };
-    case "file":
-    case "channel":
-    case "module":
-      return undefined;
-  }
+  if (destination.kind === "smtp") return { ca: destination.ca };
+  const block: TlsBlock = destination;
+  return block.tls;
 }
 
 function hookFiles(
@@ -205,7 +203,7 @@ function read(files: readonly CertificateFile[], secrets: Secrets): HeldCertific
 function pemCertificates(contents: Buffer): X509Certificate[] {
   const blocks = contents
     .toString("latin1")
-    .match(/-----BEGIN ([A-Z0-9 ]*CERTIFICATE)-----.*?-----END \1-----/gs);
+    .match(/-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----/gs);
   // With no PEM block, Node.js says what is wrong with the file.
   return (blocks ?? [contents]).map((block) => new X509Certificate(block));
 }
@@ -223,10 +221,11 @@ function pfxCertificate(
 ): X509Certificate {
   const passphrase = source === undefined ? undefined : secrets.read(source, setting);
   const secureContext = createSecureContext({ pfx, passphrase });
-  const socket = new TLSSocket(new PassThrough(), { isServer: true, secureContext });
+  const socket = new TLSSocket(new PassThrough(), { secureContext });
   try {
     // A context made from a pfx file always has its certificate: one without does not load.
     return socket.getX509Certificate() as X509Certificate;
+    // Stryker disable next-line BlockStatement: a socket left open holds memory, which no test sees
   } finally {
     socket.destroy();
   }

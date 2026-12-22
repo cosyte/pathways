@@ -148,7 +148,9 @@ storage:
 health: { port: 9090, tls: { cert: tls/x.pem, key: tls/x.key, ca: tls/x.pem } }
 hooks:
   - webhook: { url: "https://ops.example.test/hook", tls: { ca: tls/x.pem } }
+  - module: ./hook.ts
 `,
+      "hook.ts": "export default () => ({ onEvent: () => undefined });\n",
       "channels/a/channel.yaml": `
 source:
   http: { port: 8443, tls: { cert: ../../tls/x.pem, key: ../../tls/x.key } }
