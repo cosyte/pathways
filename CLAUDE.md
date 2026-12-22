@@ -24,8 +24,8 @@ receiver with the wrong picture of a patient. Keep message text out of logs, err
 Each with its PRs; the comments at the code it guards give the reasons.
 
 - Check contexts are names a ruleset holds: never rename a workflow or job, drop a matrix value,
-  or move a step out of the jobs `ci / verify` waits for. Node 24 or later; `test/package.test.ts` holds the matrix
-  to it (#1).
+  or move a step out of the jobs `ci / verify` waits for. Node 24 or later;
+  `test/package.test.ts` holds the matrix to it (#1).
 - Fixtures are synthetic only. Logs, errors, CLI output, hook events and the health body carry ids,
   counts and codes, never a message's content, an error's own text or a source file name
   (#1, #5, #10, #15).
