@@ -38,8 +38,8 @@ importers:
         specifier: ^0.29.8
         version: 0.29.9
       nodemailer:
-        specifier: 10.4.0
-        version: 10.4.0
+        specifier: 10.6.10
+        version: 10.6.10
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -2754,8 +2754,8 @@ packages:
     resolution: {integrity: sha512-uSMWN9/XtWzxaE0d9ZNHe00Hda6028AXH3WRjTsK71neiPCSeL5nGSD9MXTQX/6Qx0k7Op1AyyinmIUw9fBzrg==}
     engines: {node: '>=18'}
 
-  nodemailer@10.4.0:
-    resolution: {integrity: sha512-fyy6r4Q5euRJ9Qr3Cts9K7SZrfe9zmz9oLOYiAR02MEJRDRci+99y0OoYBYBgpLffOqkkjXrB/d26VfiMje/kA==}
+  nodemailer@10.6.10:
+    resolution: {integrity: sha512-/KBL4vgOhNpd+PHMs/OgZlRE/wcuMi1yQGqL4vewNNqmDxmnHF4QIx7fTdNEOsTpF/HWQPFVvuekno2YQNfA2Q==}
     engines: {node: '>=20.0.0'}
 
   npm-run-path@6.0.0:
@@ -6324,7 +6324,7 @@ snapshots:
 
   node-releases@2.0.66: {}
 
-  nodemailer@10.4.0: {}
+  nodemailer@10.6.10: {}
 
   npm-run-path@6.0.0:
     dependencies:
