@@ -33,7 +33,7 @@ importers:
         version: 13.2.0
       croner:
         specifier: ^11.0.0
-        version: 11.2.0
+        version: 11.2.1
       kysely:
         specifier: ^0.29.8
         version: 0.29.10
@@ -1931,8 +1931,8 @@ packages:
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
 
-  croner@11.2.0:
-    resolution: {integrity: sha512-+Aq6/3KuXdJLKVS7sjykUMyqgfIOogCJwcaqhB/6QU/toTrOnEWNhr5EPblhms5Wx+rlOr63N9m7al6lQR0NrQ==}
+  croner@11.2.1:
+    resolution: {integrity: sha512-hjI6YpuuHXKEuNp6JvNqqtz0KUxgTFGBoqQQ9A77kN5kF+INZdQoqFI9J7nQF8H9LXK/vKMVBt27X2qSljrd5A==}
     engines: {node: '>=18.0'}
 
   cross-spawn@7.1.2:
@@ -5496,7 +5496,7 @@ snapshots:
 
   convert-source-map@2.0.0: {}
 
-  croner@11.2.0: {}
+  croner@11.2.1: {}
 
   cross-spawn@7.1.2:
     dependencies:
